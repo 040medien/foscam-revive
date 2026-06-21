@@ -34,6 +34,10 @@ loads into the camera through the camera's own "update web files" feature, so th
 - **Works on phones and tablets** (responsive layout)
 - **Optional advanced "debug console"** toggle for tinkerers (off by default)
 
+![Desktop view of the modern web interface](docs/images/desktop-ui.png)
+
+![Mobile view of the modern web interface](docs/images/mobile-ui.png)
+
 ### 2. Home Assistant integration (`ha-config/`) — ✅ working
 
 Drop-in configuration so [Home Assistant](https://www.home-assistant.io/) can show
