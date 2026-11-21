@@ -1,0 +1,93 @@
+# FI8910W — target: Frigate 0.18.3. Merge into an existing config or use standalone.
+# No native ONVIF PTZ, autotracking, microphone audio or talkback on this MJPEG source.
+# Supply FRIGATE_FOSCAM_USER and FRIGATE_FOSCAM_PASSWORD at runtime, URL-encoded.
+# Replace the camera IP below if needed. No real credentials belong in this file.
+
+mqtt:
+  enabled: false
+
+detectors:
+  cpu:
+    type: cpu  # Portable starting point; replace with your supported accelerator.
+
+go2rtc:
+  streams:
+    foscam_fi8910w:
+      - "ffmpeg:http://192.168.1.88/videostream.cgi?user={FRIGATE_FOSCAM_USER}&pwd={FRIGATE_FOSCAM_PASSWORD}#video=h264"
+  # Optional WebRTC routing when the automatic candidates do not work:
+  # webrtc:
+  #   candidates:
+  #     - YOUR_FRIGATE_LAN_IP:8555
+
+cameras:
+  foscam_fi8910w:
+    enabled: true
+    ffmpeg:
+      inputs:
+        - path: rtsp://127.0.0.1:8554/foscam_fi8910w
+          input_args: preset-rtsp-restream
+          roles:
+            - detect
+            - record
+    live:
+      streams:
+        Main: foscam_fi8910w
+      height: 480
+    detect:
+      enabled: true
+      width: 640
+      height: 480
+      fps: 5
+    objects:
+      track:
+        - person
+        - cat
+        - dog
+    review:
+      alerts:
+        labels:
+          - person
+      detections:
+        labels:
+          - cat
+          - dog
+    record:
+      enabled: true
+      continuous:
+        days: 1
+      motion:
+        days: 7
+      alerts:
+        pre_capture: 5
+        post_capture: 10
+        retain:
+          days: 14
+          mode: all
+      detections:
+        pre_capture: 5
+        post_capture: 5
+        retain:
+          days: 7
+          mode: motion
+    snapshots:
+      enabled: true
+      timestamp: true
+      bounding_box: true
+      crop: false
+      retain:
+        default: 7
+    birdseye:
+      enabled: true
+      mode: objects
+    # Draw zones/motion masks for YOUR view in Frigate after installation.
+    # A PTZ move changes their meaning; keep a fixed preset for detection.
+    # No onvif section: CGI PTZ is provided separately through Home Assistant.
+
+# Optional MQTT for Home Assistant's Frigate integration: REPLACE mqtt above.
+# mqtt:
+#   enabled: true
+#   host: "{FRIGATE_MQTT_HOST}"
+#   user: "{FRIGATE_MQTT_USER}"
+#   password: "{FRIGATE_MQTT_PASSWORD}"
+#   topic_prefix: frigate
+#   client_id: frigate

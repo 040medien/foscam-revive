@@ -33,7 +33,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
-import os
+import getpass
 import struct
 import sys
 from pathlib import Path
@@ -41,6 +41,33 @@ from typing import Iterator
 
 MAGIC = b"\xbd\x9a\x0c\x44"
 HEADER_LEN = 16
+
+
+def validate_name(name: str) -> None:
+    parts = name.split("/")
+    if (not name.startswith("/") or name == "/" or
+            any(p in ("", ".", "..") for p in parts[1:]) or
+            any(ord(c) < 32 or c == "\\" for c in name)):
+        raise ValueError(f"unsafe entry path: {name!r}")
+
+
+def validate(buf: bytes) -> None:
+    if len(buf) < HEADER_LEN or buf[:4] != MAGIC:
+        raise ValueError("missing or invalid header")
+    if read_u32_le(buf, 4) != checksum(buf[12:]):
+        raise ValueError("checksum mismatch")
+    if read_u32_le(buf, 8) not in (len(buf), len(buf) - 12):
+        raise ValueError("size field mismatch")
+    entries = list(iter_entries(buf))
+    if not entries:
+        raise ValueError("empty entry list")
+    kinds = {name: kind for name, kind, _ in entries}
+    for name in kinds:
+        parent = name.rsplit("/", 1)[0]
+        while parent:
+            if kinds.get(parent) == "file":
+                raise ValueError(f"file used as directory: {parent}")
+            parent = parent.rsplit("/", 1)[0]
 
 
 def read_u32_le(buf: bytes, off: int) -> int:
@@ -71,18 +98,31 @@ def iter_entries(buf: bytes) -> Iterator[tuple[str, str, bytes]]:
     """Yield (path, kind, data) where kind in {'dir','file'}."""
     off = HEADER_LEN
     end = len(buf)
+    seen = set()
     while off < end:
+        if off + 4 > end:
+            raise ValueError("truncated entry name length")
         n_size = read_u32_le(buf, off)
         off += 4
+        if n_size == 0 or off + n_size + 1 > end:
+            raise ValueError("truncated or empty entry name")
         name = buf[off:off + n_size].decode("latin-1")
+        validate_name(name)
+        if name in seen:
+            raise ValueError(f"duplicate entry: {name}")
+        seen.add(name)
         off += n_size
         type_byte = buf[off]
         off += 1
         if type_byte == 0x00:
             yield name, "dir", b""
         elif type_byte == 0x01:
+            if off + 4 > end:
+                raise ValueError("truncated file length")
             f_size = read_u32_le(buf, off)
             off += 4
+            if off + f_size > end:
+                raise ValueError(f"truncated file: {name}")
             yield name, "file", buf[off:off + f_size]
             off += f_size
         else:
@@ -91,6 +131,7 @@ def iter_entries(buf: bytes) -> Iterator[tuple[str, str, bytes]]:
 
 def cmd_info(bin_path: Path) -> int:
     buf = bin_path.read_bytes()
+    validate(buf)
     if buf[:4] != MAGIC:
         print(f"!! bad magic: {buf[:4].hex()}", file=sys.stderr)
         return 1
@@ -116,6 +157,7 @@ def cmd_info(bin_path: Path) -> int:
 
 def cmd_unpack(bin_path: Path, out_dir: Path) -> int:
     buf = bin_path.read_bytes()
+    validate(buf)
     if buf[:4] != MAGIC:
         print("!! bad magic", file=sys.stderr)
         return 1
@@ -126,6 +168,8 @@ def cmd_unpack(bin_path: Path, out_dir: Path) -> int:
         # name always starts with "/"
         rel = name.lstrip("/")
         target = out_dir / rel
+        if not target.resolve().is_relative_to(out_dir.resolve()):
+            raise ValueError(f"entry escapes output directory: {name}")
         if kind == "dir":
             target.mkdir(parents=True, exist_ok=True)
             manifest.append(f"D {name}")
@@ -158,6 +202,7 @@ def cmd_pack(in_dir: Path, out_path: Path, version: str | None) -> int:
         if not line.strip():
             continue
         kind_char, name = line.split(" ", 1)
+        validate_name(name)
         nb = name.encode("latin-1")
         body += struct.pack("<I", len(nb))
         body += nb
@@ -166,6 +211,8 @@ def cmd_pack(in_dir: Path, out_path: Path, version: str | None) -> int:
             n_dirs += 1
         elif kind_char == "F":
             rel = name.lstrip("/")
+            if not (in_dir / rel).resolve().is_relative_to(in_dir.resolve()):
+                raise ValueError(f"entry escapes input directory: {name}")
             data = (in_dir / rel).read_bytes()
             body += b"\x01"
             body += struct.pack("<I", len(data))
@@ -175,13 +222,13 @@ def cmd_pack(in_dir: Path, out_path: Path, version: str | None) -> int:
             print(f"!! bad manifest line: {line!r}", file=sys.stderr)
             return 1
     cksum = checksum(body)
-    total = HEADER_LEN + len(body) - 4  # version bytes were appended to body but live inside the post-header region
     # The 12-byte header is magic(4) + checksum(4) + size(4); the version is at offset 12 and IS part of body
     out = bytearray()
     out += MAGIC
     out += struct.pack("<I", cksum)
     out += struct.pack("<I", HEADER_LEN - 4 + len(body))
     out += body
+    validate(bytes(out))
     out_path.write_bytes(out)
     print(f"packed {n_dirs} dirs + {n_files} files, version {version}, "
           f"cksum 0x{cksum:08x}, total {len(out)} bytes -> {out_path}")
@@ -190,23 +237,20 @@ def cmd_pack(in_dir: Path, out_path: Path, version: str | None) -> int:
 
 def cmd_verify(bin_path: Path) -> int:
     buf = bin_path.read_bytes()
-    if buf[:4] != MAGIC:
-        print("FAIL: bad magic"); return 1
+    try:
+        validate(buf)
+    except ValueError as e:
+        print(f"FAIL: {e}")
+        return 1
     stored = read_u32_le(buf, 4)
-    calc = checksum(buf[12:])
-    if stored != calc:
-        print(f"FAIL: checksum stored 0x{stored:08x} calc 0x{calc:08x}"); return 1
-    stored_size = read_u32_le(buf, 8)
-    if stored_size != len(buf) - 12:
-        # Some firmwares set the "size" to len(buf) or to len(buf)-12; tolerate both
-        if stored_size != len(buf):
-            print(f"WARN: size field {stored_size} ≠ len(buf) {len(buf)} or len-12 {len(buf) - 12}")
     print(f"OK: {bin_path} version={parse_version(buf, 12)} size={len(buf)} cksum=0x{stored:08x}")
     return 0
 
 
 def cmd_upload(bin_path: Path, host: str, user: str, pwd: str) -> int:
-    import urllib.request, urllib.parse, mimetypes
+    import urllib.request, urllib.parse
+    data = bin_path.read_bytes()
+    validate(data)
     # multipart/form-data with single field "file"
     boundary = "----foscamReviveBoundary7c5e"
     body = bytearray()
@@ -214,7 +258,7 @@ def cmd_upload(bin_path: Path, host: str, user: str, pwd: str) -> int:
     body += (f'Content-Disposition: form-data; name="file"; '
              f'filename="{bin_path.name}"\r\n').encode()
     body += b"Content-Type: application/octet-stream\r\n\r\n"
-    body += bin_path.read_bytes()
+    body += data
     body += f"\r\n--{boundary}--\r\n".encode()
     qs = urllib.parse.urlencode({"user": user, "pwd": pwd})
     url = f"http://{host}/upgrade_htmls.cgi?{qs}"
@@ -222,12 +266,16 @@ def cmd_upload(bin_path: Path, host: str, user: str, pwd: str) -> int:
         url, data=bytes(body), method="POST",
         headers={"Content-Type": f"multipart/form-data; boundary={boundary}"},
     )
-    print(f"POST {url}  ({len(body)} bytes)")
+    print(f"POST http://{host}/upgrade_htmls.cgi  ({len(body)} bytes; credentials hidden)")
     # Flash write keeps the connection open well past the body upload: port 80
     # flaps for ~60-80s while the camera writes. Allow generous headroom.
     with urllib.request.urlopen(req, timeout=180) as resp:
-        print(f"HTTP {resp.status} {resp.reason}")
-        print(resp.read().decode("latin-1", "replace"))
+        print(f"HTTP {resp.status}")
+        result = resp.read().decode("latin-1", "replace").strip()
+        if result != "ok.":
+            print("Upload not acknowledged; response omitted to protect credentials.")
+            return 1
+        print("Upload acknowledged. Wait for the camera to finish writing flash.")
     return 0
 
 
@@ -246,14 +294,24 @@ def main(argv: list[str]) -> int:
     s.add_argument("bin", type=Path)
     s.add_argument("--host", required=True)
     s.add_argument("--user", required=True)
-    s.add_argument("--pass", dest="pwd", required=True)
+    s.add_argument("--pass", dest="pwd", help="Omit to enter securely at a prompt")
 
     args = p.parse_args(argv)
     if args.cmd == "info":   return cmd_info(args.bin)
     if args.cmd == "unpack": return cmd_unpack(args.bin, args.out)
     if args.cmd == "pack":   return cmd_pack(args.in_dir, args.out, args.version)
     if args.cmd == "verify": return cmd_verify(args.bin)
-    if args.cmd == "upload": return cmd_upload(args.bin, args.host, args.user, args.pwd)
+    if args.cmd == "upload":
+        try:
+            return cmd_upload(args.bin, args.host, args.user,
+                              args.pwd if args.pwd is not None else getpass.getpass("Camera password: "))
+        except ValueError as e:
+            print(f"Upload rejected: {e}", file=sys.stderr)
+            return 1
+        except OSError:
+            # urllib exception strings can contain the full authenticated URL.
+            print("Upload connection failed. Check camera status before retrying; details omitted to protect credentials.", file=sys.stderr)
+            return 1
     return 2
 
 

@@ -1,0 +1,79 @@
+# Home Assistant PACKAGE, not a Frigate configuration fragment.
+# Install alongside a configured Frigate camera entity (see README).
+# Reuse the camera's proven CGI controls; no ONVIF bridge/autotracking required.
+rest_command:
+  foscam_frigate_decoder:
+    url: !secret foscam_frigate_decoder_url
+    method: GET
+    timeout: 5
+
+script:
+  foscam_frigate_move:
+    alias: Foscam Frigate - move or preset
+    mode: queued
+    max: 10
+    fields:
+      action:
+        required: true
+        selector:
+          select:
+            options:
+              - up
+              - down
+              - left
+              - right
+              - home
+              - patrol_horizontal
+              - patrol_vertical
+              - preset_go
+              - preset_set
+      preset:
+        default: 1
+        selector:
+          number:
+            min: 1
+            max: 16
+            mode: box
+    sequence:
+      - variables:
+          commands:
+            up: 0
+            down: 2
+            left: 6
+            right: 4
+            home: 25
+            patrol_horizontal: 28
+            patrol_vertical: 26
+          selected: "{{ action | default('') }}"
+          preset_number: "{{ preset | default(1) | int(0) }}"
+      - condition: template
+        value_template: >-
+          {{ selected in commands or
+             (selected in ['preset_go', 'preset_set'] and
+              1 <= preset_number | int <= 16) }}
+      - action: rest_command.foscam_frigate_decoder
+        data:
+          command: >-
+            {% if selected == 'preset_go' %}
+              {{ 31 + 2 * ((preset_number | int) - 1) }}
+            {% elif selected == 'preset_set' %}
+              {{ 30 + 2 * ((preset_number | int) - 1) }}
+            {% else %}
+              {{ commands[selected] }}
+            {% endif %}
+
+  foscam_frigate_stop:
+    alias: Foscam Frigate - stop all motion
+    mode: restart
+    sequence:
+      - action: script.turn_off
+        target:
+          entity_id: script.foscam_frigate_move
+      # All directional stops AND both patrol stops; command=1 alone is not all-stop.
+      - repeat:
+          for_each: [1, 3, 5, 7, 27, 29]
+          sequence:
+            - action: rest_command.foscam_frigate_decoder
+              continue_on_error: true
+              data:
+                command: "{{ repeat.item }}"

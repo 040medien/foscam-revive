@@ -1,0 +1,22 @@
+# Optional Linux Docker Compose deployment. No GPU mapping: software starter.
+# Put config.yml in ./config/config.yml; recordings are written to ./storage.
+# Export URL-encoded camera credentials in the launching shell or use Docker secrets.
+services:
+  frigate:
+    image: ghcr.io/blakeblackshear/frigate:0.18.3
+    restart: unless-stopped
+    shm_size: "128mb"
+    environment:
+      FRIGATE_FOSCAM_USER: "${FRIGATE_FOSCAM_USER:?Set URL-encoded camera username}"
+      FRIGATE_FOSCAM_PASSWORD: "${FRIGATE_FOSCAM_PASSWORD:?Set URL-encoded camera password}"
+    volumes:
+      - ./config:/config
+      - ./storage:/media/frigate
+    tmpfs:
+      - /tmp/cache:size=256m
+    ports:
+      - "8971:8971"  # Authenticated Frigate HTTPS interface.
+      - "127.0.0.1:8554:8554"  # Restream local to host; adapt only for trusted consumers.
+      - "8555:8555/tcp"  # WebRTC, trusted LAN clients.
+      - "8555:8555/udp"
+    # Deliberately no unauthenticated 5000 or go2rtc management 1984 mapping.

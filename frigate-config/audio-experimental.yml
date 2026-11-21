@@ -1,0 +1,18 @@
+# EXPERIMENTAL fragment: REPLACE the matching go2rtc stream in config.yml.
+# First prove /videostream.asf yields usable audio with your camera/FFmpeg.
+# This is audio FROM the camera only. It cannot enable two-way talk.
+# Do not append a second top-level go2rtc key to the same YAML document.
+go2rtc:
+  streams:
+    foscam_fi8910w:
+      - "ffmpeg:http://192.168.1.88/videostream.asf?user={FRIGATE_FOSCAM_USER}&pwd={FRIGATE_FOSCAM_PASSWORD}#video=h264#audio=aac#audio=opus"
+
+# Optional audio-event detection AFTER proving this source has audio:
+# Add "audio" to the camera ffmpeg input roles, then add under that camera:
+# audio:
+#   enabled: true
+#   listen:
+#     - speech
+#     - bark
+# Recording audio may additionally require an audio-capable recording output
+# preset (e.g. preset-record-generic-audio-copy when the selected track is AAC).

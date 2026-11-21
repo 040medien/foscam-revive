@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>FI8910W · revive</title>
+<title>FI8910W · Foscam revive</title>
 <style>
   :root{
     --bg:#0f1115;--panel:#181b22;--line:#2a2f3a;--ink:#e8eaf1;--muted:#9aa3b2;
@@ -38,10 +38,14 @@
   .row label{color:var(--muted);font-size:.88rem}
   .row .val{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;min-width:0}
   input[type=text],input[type=number],input[type=password],select,textarea{
-    background:#0c0e13;border:1px solid var(--line);border-radius:6px;padding:.4rem .55rem;min-width:160px
+    background:#0c0e13;border:1px solid var(--line);border-radius:6px;padding:.4rem .55rem;width:18rem;max-width:100%;min-width:0
   }
   input[type=checkbox]{accent-color:var(--accent);width:1rem;height:1rem}
-  input[type=range]{accent-color:var(--accent);min-width:200px}
+  input[type=range]{accent-color:var(--accent);min-width:0}
+  .range-control{display:flex;gap:.6rem;align-items:center;width:18rem;max-width:100%}
+  .range-control input[type=range]{flex:1;width:0;min-width:0}
+  .row .val.user-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto}
+  .user-fields input,.user-fields select{width:100%}
   .range-val{min-width:3ch;text-align:right;font-variant-numeric:tabular-nums;color:var(--muted)}
   button{background:var(--btn);border:1px solid var(--line);border-radius:6px;padding:.45rem .8rem;color:var(--ink);cursor:pointer}
   button:hover{background:#2c3343}
@@ -50,7 +54,10 @@
   button.danger{background:#5a1f1f;border-color:#5a1f1f}
   button.danger:hover{background:#7d2727}
   .actions{display:flex;gap:.5rem;margin-top:.6rem;flex-wrap:wrap}
+  .card .actions + .hint{margin-top:.75rem}
   .stream{display:flex;flex-direction:column;align-items:center;gap:.6rem}
+  .card-heading{display:flex;align-items:center;gap:.5rem;align-self:stretch}
+  .card .card-heading h3{margin:0}
   .stream img{max-width:100%;height:auto;background:#000;border-radius:6px;border:1px solid var(--line)}
   .ptz-pad{display:grid;grid-template-columns:repeat(3,72px);grid-gap:.4rem}
   .ptz-pad button{aspect-ratio:1;font-size:1.4rem;padding:0}
@@ -61,10 +68,19 @@
   .kv{display:grid;grid-template-columns:140px minmax(0,1fr);gap:.25rem .8rem}
   .kv .k{color:var(--muted)}
   .kv > div{min-width:0;overflow-wrap:anywhere}
-  .preset-grid{display:grid;grid-auto-flow:column;grid-template-rows:repeat(4,1fr);grid-template-columns:repeat(4,1fr);gap:.4rem}
-  .preset-grid > div{display:flex;gap:.35rem;align-items:center;min-width:0}
+  .preset-grid{--preset-button-height:2.5rem;display:grid;grid-auto-flow:column;grid-template-rows:repeat(4,1fr);grid-template-columns:repeat(4,minmax(0,1fr));gap:.4rem}
+  .preset-grid > div{display:grid;grid-template-columns:repeat(2,minmax(var(--preset-button-height),1fr));gap:.35rem;align-items:center;min-width:0}
+  .preset-grid button{width:100%;height:var(--preset-button-height);min-width:var(--preset-button-height);max-width:calc(var(--preset-button-height)*2);padding:.35rem .3rem;white-space:nowrap}
+  .preset-grid .preset-set{background:transparent;color:var(--muted);border-color:transparent}
+  .preset-grid .preset-set:hover,.preset-grid .preset-set:focus-visible{background:#1d2230;color:var(--ink);border-color:var(--line)}
+  button:disabled{opacity:.45;cursor:default}
   .danger-zone{border-color:#5a1f1f;background:#1a1112}
   .danger-zone h3{color:#ff7a72}
+  .warning-zone{border-color:#9a5a12;background:#251b0c}
+  .warning-zone h3{color:#ffb74d}
+  .update-overlay{position:fixed;inset:0;z-index:1100;background:#0f1115ed;display:flex;align-items:center;justify-content:center;padding:1rem}
+  .update-overlay .card{max-width:480px;width:100%}
+  .update-countdown{font-size:1.6rem;font-variant-numeric:tabular-nums;margin:.75rem 0}
   code{background:#0c0e13;padding:.1rem .35rem;border-radius:4px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.85em}
   /* Schedule editor */
   .sched-wrap{overflow-x:auto;max-width:100%;padding-bottom:.15rem}
@@ -106,6 +122,9 @@
     .row label{font-size:.82rem}
     input[type=text],input[type=number],input[type=password],select,textarea{width:100%;min-width:0}
     input[type=range]{width:100%;min-width:0}
+    .range-control{width:100%}
+    .row .val.user-fields{grid-template-columns:1fr}
+    .user-fields button{justify-self:end}
     button{min-height:44px;padding:.55rem .75rem}
     header .right button.linklike{min-height:0;padding:.35rem .1rem}
     .actions{gap:.45rem}
@@ -117,7 +136,7 @@
     .kv{grid-template-columns:minmax(7rem,auto) minmax(0,1fr);font-size:.92rem}
     .preset-grid{grid-auto-flow:row;grid-template-rows:none;grid-template-columns:repeat(2,minmax(0,1fr))}
     .preset-grid > div{display:grid;grid-template-columns:1fr 1fr;gap:.35rem}
-    .preset-grid button{width:100%;padding-left:.35rem;padding-right:.35rem}
+    .preset-grid button{width:100%;height:auto;min-width:0;max-width:none;padding-left:.35rem;padding-right:.35rem}
     .toast{left:.7rem;right:.7rem;bottom:.7rem;max-width:none}
     #loginOverlay{align-items:flex-start;padding:1rem .8rem;overflow:auto}
     #loginOverlay .card{width:100%;min-width:0;max-width:380px;margin-top:8vh}
@@ -172,32 +191,81 @@
 <div id="toast" class="toast" style="display:none"></div>
 
 <script>
+// Calendar version is injected by prepare_modern.py; camera firmware version stays OEM.
+const BUILD_VERSION = "__BUILD_VERSION__";
+function webUiVersion(version) {
+  return version + " (" + BUILD_VERSION + ")";
+}
+
+// Each view owns its reads, timers and listeners. Commands already sent to the
+// camera are not cancelled by navigation and are never automatically retried.
+function navigationAbort() {
+  return new DOMException("View closed", "AbortError");
+}
+
+class ResourceScope {
+  constructor() {
+    this.controller = new AbortController();
+    this.cleanups = new Set();
+  }
+  get active() { return !this.controller.signal.aborted; }
+  check() { if (!this.active) throw navigationAbort(); }
+  onCleanup(fn) {
+    if (!this.active) { fn(); return () => {}; }
+    this.cleanups.add(fn);
+    return () => this.cleanups.delete(fn);
+  }
+  timeout(fn, ms) {
+    if (!this.active) return () => {};
+    const id = setTimeout(() => {
+      unregister();
+      if (this.active) fn();
+    }, ms);
+    const cancel = () => { clearTimeout(id); unregister(); };
+    const unregister = this.onCleanup(cancel);
+    return cancel;
+  }
+  wait(ms) {
+    this.check();
+    return new Promise((resolve, reject) => {
+      const cancelTimer = this.timeout(() => { unregister(); resolve(); }, ms);
+      const unregister = this.onCleanup(() => { cancelTimer(); reject(navigationAbort()); });
+    });
+  }
+  dispose() {
+    if (!this.active) return;
+    this.controller.abort();
+    for (const fn of [...this.cleanups]) fn();
+    this.cleanups.clear();
+  }
+}
+
+const appScope = new ResourceScope();
+let pageScope = null;
+let headerReadScope = new ResourceScope();
+let webUiUpdateBusy = false;
+
 // ===== Auth =====
-// Three sources, in priority order:
-//   1. URL query   (?user=…&pwd=…)
-//   2. localStorage
-//   3. The HTML login form (Chrome/1Password/Bitwarden can autofill+save)
-const params = new URLSearchParams(location.search);
-const AUTH = {
-  user: params.get("user") || localStorage.getItem("fr_user") || "",
-  pwd:  params.get("pwd")  || localStorage.getItem("fr_pwd")  || "",
-};
+// Credentials live only in this page's memory. Remove legacy saved credentials.
+try {
+  localStorage.removeItem("fr_user");
+  localStorage.removeItem("fr_pwd");
+} catch (_) { /* Storage can be disabled by browser policy. */ }
+const AUTH = { user: "", pwd: "" };
 let AUTH_QS = "";
+// Remove legacy query credentials from the visible URL without consuming them.
+if (location.search) history.replaceState(null, "", location.pathname + location.hash);
 
 function setAuth(u, p) {
   AUTH.user = u;
   AUTH.pwd = p;
   AUTH_QS = "user=" + encodeURIComponent(u) + "&pwd=" + encodeURIComponent(p);
-  localStorage.setItem("fr_user", u);
-  localStorage.setItem("fr_pwd", p);
 }
 
 function clearAuth() {
   AUTH.user = "";
   AUTH.pwd = "";
   AUTH_QS = "";
-  localStorage.removeItem("fr_user");
-  localStorage.removeItem("fr_pwd");
 }
 
 function showLogin() {
@@ -210,7 +278,7 @@ function showLogin() {
     userInp.value = AUTH.user || "admin";
     pwdInp.value = "";
     overlay.style.display = "flex";
-    setTimeout(() => (pwdInp.value ? pwdInp : userInp).focus(), 50);
+    appScope.timeout(() => (pwdInp.value ? pwdInp : userInp).focus(), 50);
     form.onsubmit = (ev) => {
       ev.preventDefault();
       const u = userInp.value.trim();
@@ -247,6 +315,7 @@ const DDNS_SERVICE_OPTS = {
   "8": "3322.org (dyndns)",
   "9": "3322.org (statdns)",
   "17": "No-IP",
+  "18": "Foscam factory DDNS",
 };
 
 // ===== Section schema =====
@@ -270,7 +339,7 @@ const TZ_OPTS = {
   "7200":"(UTC-02:00) South Georgia",
   "3600":"(UTC-01:00) Azores, Cape Verde",
   "0":"(UTC+00:00) London, Lisbon, UTC",
-  "-3600":"(UTC+01:00) Berlin, Paris, Lagos",
+  "-3600":"(UTC+01:00) Amsterdam, Berlin, Paris, Lagos",
   "-7200":"(UTC+02:00) Cairo, Athens, Johannesburg",
   "-10800":"(UTC+03:00) Moscow, Nairobi, Riyadh",
   "-12600":"(UTC+03:30) Tehran",
@@ -297,7 +366,7 @@ const TZ_OPTS = {
 
 const SECTIONS = [
   { id:"live",    title:"Live & PTZ", group:"View", custom:true },
-  { id:"image",   title:"Image",      group:"View",
+  { id:"image",   title:"Image",      group:"View", preview:true,
     read:"get_camera_params.cgi", write:"camera_control.cgi", customSave:"imageSave",
     fields:[
       {name:"brightness", label:"Brightness", type:"range", min:0, max:255, step:16},
@@ -316,14 +385,14 @@ const SECTIONS = [
       {name:"ntp_enable", label:"Use NTP", type:"bool"},
       {name:"ntp_svr",    label:"NTP server", type:"text"},
       {name:"tz",         label:"Time zone", type:"select", options: TZ_OPTS},
-      {name:"daylight_saving_time", label:"Daylight saving", type:"select", options:{"0":"Off — no DST","-1800":"On — +30 min","-3600":"On — +60 min","-5400":"On — +90 min","-7200":"On — +120 min"}},
+      {name:"daylight_saving_time", label:"Daylight saving", type:"select", options:{"0":"Off - no DST","-1800":"On - +30 min","-3600":"On - +60 min","-5400":"On - +90 min","-7200":"On - +120 min"}},
     ]},
   { id:"ptz_misc", title:"PTZ patrol", group:"System",
     read:"get_misc.cgi", write:"set_misc.cgi",
     fields:[
       {name:"ptz_center_onstart", label:"Center on start", type:"bool"},
       {name:"ptz_preset_onstart", label:"Goto preset on start", type:"bool"},
-      {name:"ptz_disable_preset", label:"Disable presets",  type:"bool"},
+      {name:"ptz_disable_preset", label:"Disable presets (reboot required)",  type:"bool"},
       {name:"ptz_auto_patrol_interval", label:"Auto-patrol interval (s)", type:"number", min:0, max:86400},
       {name:"ptz_auto_patrol_type",     label:"Auto-patrol type",         type:"select", options:{"0":"Off","1":"Horizontal","2":"Vertical"}},
       {name:"ptz_patrol_h_rounds",      label:"H rounds", type:"number", min:0, max:99},
@@ -373,25 +442,29 @@ const SECTIONS = [
     ],
     danger:"Wrong SSID / PSK will lock the camera off the Wi-Fi."},
   { id:"ddns",    title:"DDNS", group:"Access",
-    read:"get_params.cgi", write:"set_ddns.cgi",
+    read:"get_params.cgi", write:"set_ddns.cgi", customSave:"ddnsSave", extraRender:"ddnsExtras",
     fields:[
       {name:"service", read_from:"ddns_service", label:"Service",    type:"select", options: DDNS_SERVICE_OPTS},
       {name:"user",    read_from:"ddns_user",    label:"Username",   type:"text"},
       {name:"pwd",     read_from:"ddns_pwd",     label:"Password",   type:"pw"},
+      {name:"host", read_from:"ddns_host", label:"Hostname", type:"text"},
+      {name:"proxy_svr", read_from:"ddns_proxy_svr", label:"Proxy server (optional)", type:"text"},
+      {name:"proxy_port", read_from:"ddns_proxy_port", label:"Proxy port (0 = none)", type:"number", min:0, max:65535},
     ]},
   { id:"upnp",    title:"UPnP", group:"Access",
     read:"get_params.cgi", write:"set_upnp.cgi",
     fields:[{name:"enable", read_from:"upnp_enable", label:"UPnP enabled", type:"bool"}]},
-  { id:"console", title:"Console", group:"Access", custom:true },
 
   { id:"mail",    title:"Mail (SMTP)", group:"Notify",
-    read:"get_params.cgi", write:"set_mail.cgi",
+    read:"get_params.cgi", write:"set_mail.cgi", customSave:"mailSave", extraRender:"notificationExtras",
     fields:[
       {name:"svr",       read_from:"mail_svr",       label:"SMTP server", type:"text"},
       {name:"port",      read_from:"mail_port",      label:"SMTP port",   type:"number", min:1, max:65535},
-      {name:"mail_tls",                              label:"TLS",         type:"select", options:{"0":"None","1":"TLS","2":"STARTTLS"}},
+      {name:"tls", read_from:"mail_tls",             label:"TLS",         type:"select", options:{"0":"None","1":"TLS","2":"STARTTLS"}},
+      {name:"auth", label:"SMTP authentication", type:"bool"},
       {name:"user",      read_from:"mail_user",      label:"Username",    type:"text"},
       {name:"pwd",       read_from:"mail_pwd",       label:"Password",    type:"pw"},
+      {name:"mail_inet_ip", label:"Include internet IP in mail", type:"bool"},
       {name:"sender",    read_from:"mail_sender",    label:"From",        type:"text"},
       {name:"receiver1", read_from:"mail_receiver1", label:"To 1",        type:"text"},
       {name:"receiver2", read_from:"mail_receiver2", label:"To 2",        type:"text"},
@@ -400,7 +473,7 @@ const SECTIONS = [
     ],
     extraButtons:[{label:"Send test mail", action:"test_mail.cgi"}]},
   { id:"ftp",     title:"FTP", group:"Notify",
-    read:"get_params.cgi", write:"set_ftp.cgi",
+    read:"get_params.cgi", write:"set_ftp.cgi", customSave:"ftpSave", extraRender:"notificationExtras",
     fields:[
       {name:"svr",  read_from:"ftp_svr",  label:"FTP server", type:"text"},
       {name:"port", read_from:"ftp_port", label:"Port",       type:"number", min:1, max:65535},
@@ -418,30 +491,304 @@ const SECTIONS = [
 // ===== HTTP helpers =====
 
 function cgi(path, extra) {
-  return path + "?" + AUTH_QS + (extra ? "&" + extra : "");
+  // These setters reserve user/pwd for the external service account. The OEM
+  // pages authenticate the CAMERA separately with cam_user/cam_pwd.
+  const serviceAccount = ["set_ddns.cgi", "set_mail.cgi", "set_ftp.cgi"].includes(path);
+  const auth = serviceAccount
+    ? "cam_user=" + encodeURIComponent(AUTH.user) + "&cam_pwd=" + encodeURIComponent(AUTH.pwd)
+    : AUTH_QS;
+  return path + "?" + auth + (extra ? "&" + extra : "");
 }
 
-function parseVars(text) {
-  const out = {};
-  const re = /^\s*var\s+([a-zA-Z0-9_]+)\s*=\s*(?:'([^']*)'|([-]?[0-9.]+));?\s*$/gm;
-  let m;
-  while ((m = re.exec(text)) !== null) {
-    out[m[1]] = m[2] !== undefined ? m[2] : Number(m[3]);
+// Parse only the firmware's data assignments, never JavaScript expressions.
+// Errors contain no response values: those may include saved passwords.
+function parseCgiAssignments(text, allowArrays = false) {
+  const out = Object.create(null);
+  let pos = 0, assignments = 0;
+  const fail = () => { throw new Error("Invalid camera response format"); };
+  const spaces = () => { while (/\s/.test(text[pos] || "") && pos < text.length) pos++; };
+  const match = re => {
+    re.lastIndex = pos;
+    const m = re.exec(text);
+    if (m) pos = re.lastIndex;
+    return m;
+  };
+  const string = () => {
+    const quote = text[pos++];
+    let value = "";
+    while (pos < text.length) {
+      let c = text[pos++];
+      if (c === quote) return value;
+      if (c === "\r" || c === "\n") fail();
+      if (c !== "\\") { value += c; continue; }
+      if (pos >= text.length) fail();
+      c = text[pos++];
+      const escaped = {"'":"'", '"':'"', "\\":"\\", "/":"/", n:"\n", r:"\r", t:"\t", b:"\b", f:"\f", v:"\v"};
+      if (Object.hasOwn(escaped, c)) value += escaped[c];
+      else if (c === "0" && !/[0-9]/.test(text[pos] || "")) value += "\0";
+      else if (c === "x" || c === "u") {
+        const count = c === "x" ? 2 : 4;
+        const hex = text.slice(pos, pos + count);
+        if (hex.length !== count || !/^[0-9a-f]+$/i.test(hex)) fail();
+        value += String.fromCharCode(parseInt(hex, 16));
+        pos += count;
+      } else if (c === "\n") { /* JavaScript line continuation. */ }
+      else if (c === "\r") { if (text[pos] === "\n") pos++; }
+      else fail(); // Unsupported escapes must not silently corrupt credentials.
+    }
+    fail();
+  };
+  while (true) {
+    spaces();
+    if (pos === text.length) break;
+    const key = match(/(?:var\s+)?([A-Za-z_$][\w$]*)(?:\[(\d+)\])?\s*=\s*/y);
+    if (!key) fail();
+    const [, name, index] = key;
+    let value;
+    if (text[pos] === "'" || text[pos] === '"') value = string();
+    else {
+      const array = allowArrays && match(/(?:new\s+Array\s*\(\s*(\d*)\s*\)|\[\s*\])/y);
+      if (array) {
+        if (Number(array[1] || 0) > 256) fail();
+        value = [];
+      } else {
+        const number = match(/-?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?/iy);
+        if (!number || !Number.isFinite(Number(number[0]))) fail();
+        value = Number(number[0]);
+      }
+    }
+    if (index !== undefined) {
+      if (!allowArrays || Number(index) > 255 || Array.isArray(value)) fail();
+      if (!Object.hasOwn(out, name)) out[name] = [];
+      if (!Array.isArray(out[name])) fail();
+      out[name][Number(index)] = value;
+    } else out[name] = value;
+    assignments++;
+    const end = pos;
+    spaces();
+    if (text[pos] === ";") pos++;
+    else if (pos !== text.length && !/[\r\n]/.test(text.slice(end, pos))) fail();
   }
+  if (!assignments) fail();
   return out;
 }
 
-async function getVars(endpoint) {
-  const r = await fetch(cgi(endpoint), { credentials: "omit" });
-  if (!r.ok) throw new Error(endpoint + " " + r.status);
-  return parseVars(await r.text());
+function parseVars(text) { return parseCgiAssignments(text); }
+
+async function requestText(endpoint, extraQuery, scope = appScope, command = false) {
+  scope.check();
+  const controller = new AbortController();
+  const unregister = scope.onCleanup(() => controller.abort());
+  let timedOut = false;
+  const cancelTimeout = scope.timeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, command ? 30000 : 10000);
+  try {
+    const r = await fetch(cgi(endpoint, extraQuery), {
+      credentials: "omit", cache: "no-store", signal: controller.signal,
+    });
+    if (!r.ok) throw new Error(endpoint + " " + r.status);
+    const text = await r.text();
+    scope.check(); // Ignore stale data even if a browser finished just before abort.
+    if (timedOut) throw new Error("Request timed out");
+    return text;
+  } catch (err) {
+    if (timedOut && scope.active) {
+      throw new Error(command
+        ? "Command response timed out. Check camera status before repeating the command."
+        : "Camera response timed out");
+    }
+    throw err;
+  } finally {
+    cancelTimeout();
+    unregister();
+  }
+}
+
+async function getVars(endpoint, scope = appScope) {
+  return parseVars(await requestText(endpoint, "", scope));
 }
 
 async function fireGet(endpoint, extraQuery) {
-  const r = await fetch(cgi(endpoint, extraQuery), { credentials: "omit" });
-  const t = await r.text();
-  if (!r.ok || !/ok\.?/.test(t)) throw new Error(endpoint + ": " + t.slice(0, 80));
+  const t = await requestText(endpoint, extraQuery, appScope, true);
+  if (!/^ok\.?$/i.test(t.trim())) {
+    if (/^error:\s*illegal params\.?$/i.test(t.trim())) throw new Error(endpoint + ": illegal params");
+    throw new Error(endpoint + ": command not acknowledged");
+  }
   return t;
+}
+
+async function validateWebUiUpload(file) {
+  if (!file || !/\.bin$/i.test(file.name)) throw new Error("Choose a Web-UI .bin file.");
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  if (bytes.length <= 16 || [0xbd, 0x9a, 0x0c, 0x44].some((b, i) => bytes[i] !== b)) {
+    throw new Error("This is not a Foscam Web-UI image. Do not select system firmware here.");
+  }
+  const header = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const size = header.getUint32(8, true);
+  let sum = 0;
+  for (let i = 12; i < bytes.length; i++) sum = (sum + bytes[i]) >>> 0;
+  if ((size !== bytes.length && size !== bytes.length - 12) || sum !== header.getUint32(4, true)) {
+    throw new Error("Web-UI size or checksum is invalid. Nothing was uploaded.");
+  }
+}
+
+async function cameraPageAvailable(scope) {
+  scope.check();
+  const controller = new AbortController();
+  const unregister = scope.onCleanup(() => controller.abort());
+  const cancelTimeout = scope.timeout(() => controller.abort(), 10000);
+  try {
+    // Some legacy servers reject queries on static files. Probe the plain URL;
+    // a 404 still proves the HTTP server is answering after the reboot.
+    const response = await fetch(location.pathname, {
+      credentials:"omit", cache:"no-store", redirect:"error", signal:controller.signal,
+    });
+    scope.check();
+    return response.ok || response.status === 404;
+  } catch (_) {
+    return false;
+  } finally {
+    controller.abort(); // Release the unused response body/connection.
+    cancelTimeout();
+    unregister();
+  }
+}
+
+async function uploadWebUi(file, button, result) {
+  if (webUiUpdateBusy) return;
+  webUiUpdateBusy = true;
+  button.disabled = true;
+  if (pageScope) pageScope.dispose();
+  headerReadScope.dispose();
+  const scope = new ResourceScope();
+  const unregister = appScope.onCleanup(() => scope.dispose());
+  const message = el("p", { role:"status", "aria-live":"polite" }, "Checking Web-UI file…");
+  const countdown = el("p", { class:"update-countdown", "aria-label":"Time until page reload" });
+  countdown.hidden = true;
+  const openPage = el("a", { href:location.pathname, onclick:event => {
+    event.preventDefault();
+    location.reload();
+  } }, "Open camera page");
+  openPage.hidden = true;
+  const overlay = el("div", { class:"update-overlay", role:"dialog", "aria-modal":"true", "aria-label":"Web-UI update", tabindex:"-1" },
+    el("div", { class:"card warning-zone" }, el("h3", null, "Web-UI update"),
+      message, countdown, openPage,
+      el("p", { class:"hint" }, "Keep power connected. Do not submit another update while waiting.")));
+  const background = [document.querySelector("header"), document.querySelector(".app")]
+    .filter(Boolean).map(node => ({node, inert:node.inert}));
+  for (const {node} of background) node.inert = true;
+  document.body.appendChild(overlay);
+  overlay.focus();
+  const release = text => {
+    unregister();
+    scope.dispose();
+    overlay.remove();
+    for (const {node, inert} of background) node.inert = inert;
+    webUiUpdateBusy = false;
+    button.disabled = false;
+    headerReadScope = new ResourceScope();
+    result.textContent = text;
+    button.focus();
+  };
+  try {
+    await validateWebUiUpload(file);
+  } catch (err) {
+    release(err.message);
+    return;
+  }
+  if (!scope.active) return;
+  const body = new FormData();
+  body.append("file", file, file.name);
+  const controller = new AbortController();
+  scope.onCleanup(() => controller.abort());
+  // The upload itself can take minutes. Its deadline is separate from the
+  // post-acceptance safety wait; neither deadline ever resubmits the POST.
+  const cancelUploadTimeout = scope.timeout(() => controller.abort(), 300000);
+  const checkCamera = async () => {
+    if (!scope.active) return;
+    countdown.hidden = true;
+    message.textContent = "Waiting for the camera to return. Checking availability…";
+    const available = await cameraPageAvailable(scope);
+    if (!scope.active) return;
+    if (available) {
+      message.textContent = "Reloading camera page…";
+      unregister();
+      scope.dispose();
+      // Explicit reload always fetches a new document; same-URL/hash navigation
+      // might not. The page is a GET document, since upload used fetch.
+      location.reload();
+    } else {
+      message.textContent = "Camera is not available yet. Checking again in 5 s…";
+      openPage.hidden = false;
+      scope.timeout(checkCamera, 5000);
+    }
+  };
+  let reloadAt;
+  const tick = () => {
+    if (!scope.active) return;
+    const seconds = Math.max(0, Math.ceil((reloadAt - Date.now()) / 1000));
+    countdown.textContent = "Reload in " + Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
+    if (!seconds) {
+      checkCamera();
+      return;
+    }
+    scope.timeout(tick, 1000);
+  };
+  const unconfirmed = text => {
+    message.textContent = text + " Waiting three minutes before checking the camera; the upload will not be repeated.";
+    // No countdown suggesting acceptance when no acknowledgement was received.
+    scope.timeout(checkCamera, 180000);
+  };
+  message.textContent = "Uploading Web UI. The camera may become temporarily unreachable.";
+  try {
+    const response = await fetch(cgi("upgrade_htmls.cgi"), {
+      method:"POST", body, credentials:"omit", cache:"no-store",
+      redirect:"error", signal:controller.signal,
+    });
+    if (!scope.active) return;
+    if (response.status === 401 || response.status === 403) {
+      release("Upload refused: sign in with an administrator account and try again.");
+      return;
+    }
+    const text = (await response.text()).trim();
+    if (!scope.active) return;
+    if (response.ok && /^ok\.?$/i.test(text)) {
+      message.textContent = "Upload accepted. Waiting for the camera to finish updating.";
+      reloadAt = Date.now() + 180000;
+      countdown.hidden = false;
+      tick();
+    } else if (/^error:\s*(?:error\s+)?checksum\.?$/i.test(text)) {
+      release("The camera rejected the Web-UI checksum. Nothing was confirmed as installed.");
+    } else {
+      unconfirmed("Upload result not confirmed. The camera may be updating.");
+    }
+  } catch (_) {
+    if (scope.active) {
+      // A dropped connection/redirect can happen after flash has started. Do not
+      // expose exception URLs, repeat the POST, or offer an immediate retry.
+      unconfirmed("Upload response lost. The camera may be updating.");
+    }
+  } finally {
+    cancelUploadTimeout();
+  }
+}
+
+function webUiUpgradeForm() {
+  const input = el("input", { type:"file", name:"file", accept:".bin", required:"required" });
+  const button = el("button", { type:"submit", class:"primary" }, "Upload Web-UI");
+  const result = el("p", { class:"hint", role:"status" });
+  // No authenticated form action: even the native fallback cannot navigate to
+  // a CGI URL containing credentials. FormData is sent only by this handler.
+  const form = el("form", {
+    method:"post", enctype:"multipart/form-data",
+    onsubmit: event => {
+      event.preventDefault();
+      return uploadWebUi(input.files && input.files[0], button, result);
+    },
+  }, input, " ", button, result);
+  return form;
 }
 
 // ===== Toast + el =====
@@ -451,8 +798,8 @@ function toast(msg, kind) {
   t.textContent = msg;
   t.className = "toast" + (kind ? " " + kind : "");
   t.style.display = "block";
-  clearTimeout(toast._h);
-  toast._h = setTimeout(() => { t.style.display = "none"; }, 4500);
+  if (toast._cancel) toast._cancel();
+  toast._cancel = appScope.timeout(() => { t.style.display = "none"; }, 4500);
 }
 
 function el(tag, attrs, ...kids) {
@@ -492,27 +839,33 @@ function setActive(id) {
 function navigateTo(id) {
   const s = SECTIONS.find(x => x.id === id);
   if (!s) return;
+  if (pageScope) pageScope.dispose();
+  const scope = pageScope = new ResourceScope();
+  window.__schedCollect = null;
   setActive(id);
   history.replaceState(null, "", "#" + id);
   const main = document.getElementById("main");
   main.innerHTML = "";
   const sec = el("div", { class:"section" }, el("h2", null, s.title));
   main.appendChild(sec);
-  if (s.custom) customRenderers[s.id](sec, s);
-  else renderSchemaSection(sec, s);
+  if (s.custom) customRenderers[s.id](sec, s, scope);
+  else renderSchemaSection(sec, s, scope);
 }
 
 // ===== Schema renderer =====
 
-async function renderSchemaSection(host, s) {
+async function renderSchemaSection(host, s, scope) {
+  if (s.preview) renderLiveVideo(host, scope);
   const card = el("div", { class:"card" + (s.danger ? " danger-zone" : "") });
+  if (s.preview) card.appendChild(el("p", { class:"hint" }, "Live preview reflects your image changes after Save."));
   if (s.danger) card.appendChild(el("p", { class:"hint" }, "⚠ " + s.danger));
   const form = el("div", { class:"kv", id:"form-" + s.id }, "Loading…");
   card.appendChild(form);
   host.appendChild(card);
 
   try {
-    const data = await getVars(s.read);
+    const data = await getVars(s.read, scope);
+    if (!scope.active) return;
     form.innerHTML = "";
     form.className = "";
     for (const f of s.fields) {
@@ -522,8 +875,15 @@ async function renderSchemaSection(host, s) {
         el("div", { class:"val" }, renderField(f, cur)),
       ));
     }
+    const save = el("button", { class:"primary" }, "Save");
+    save.addEventListener("click", async () => {
+      if (save.disabled) return;
+      save.disabled = true;
+      try { await (s.customSave ? customSavers[s.customSave](s) : saveSchemaSection(s)); }
+      finally { if (scope.active) save.disabled = false; }
+    });
     const actions = el("div", { class:"actions" },
-      el("button", { class:"primary", onclick:()=> s.customSave ? customSavers[s.customSave](s) : saveSchemaSection(s) }, "Save"),
+      save,
       el("button", { onclick:()=>navigateTo(s.id) }, "Reload"),
     );
     if (s.extraButtons) {
@@ -535,10 +895,10 @@ async function renderSchemaSection(host, s) {
     }
     card.appendChild(actions);
     if (s.extraRender && extraRenderers[s.extraRender]) {
-      extraRenderers[s.extraRender](host, s);
+      extraRenderers[s.extraRender](host, s, scope);
     }
   } catch (err) {
-    form.textContent = "Error: " + err.message;
+    if (scope.active) form.textContent = "Error: " + err.message;
   }
 }
 
@@ -547,7 +907,7 @@ async function renderSchemaSection(host, s) {
 const DAY_KEYS   = ["sun","mon","tue","wed","thu","fri","sat"];
 const DAY_LABELS = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
 
-function renderScheduleEditor(host, data, prefix) {
+function renderScheduleEditor(host, data, prefix, scope) {
   // Read 3 × 32-bit-per-day values into a 7×24 boolean grid.
   // Bit i of field _N (N=0..2) maps to quarter (N*32+i); hour = quarter/4.
   // Hour is "on" if ANY of its 4 quarters is set in the source data.
@@ -598,7 +958,9 @@ function renderScheduleEditor(host, data, prefix) {
     }
     table.appendChild(row);
   }
-  document.addEventListener("pointerup", () => { dragging = false; });
+  const endDrag = () => { dragging = false; };
+  document.addEventListener("pointerup", endDrag);
+  scope.onCleanup(() => document.removeEventListener("pointerup", endDrag));
   host.appendChild(table);
 
   // Tiny utility row: quick-fill buttons
@@ -636,16 +998,17 @@ function renderScheduleEditor(host, data, prefix) {
 // ===== Wi-Fi scan helpers =====
 
 function parseScanResult(text) {
-  const data = { bssid: [], ssid: [], mode: [], security: [], count: 0 };
-  const cm = /var\s+ap_number\s*=\s*(\d+)/.exec(text);
-  if (cm) data.count = Number(cm[1]);
-  const re = /ap_(bssid|ssid|mode|security)\[(\d+)\]\s*=\s*(?:'([^']*)'|(\d+))/g;
-  let m;
-  while ((m = re.exec(text)) !== null) {
-    const idx = Number(m[2]);
-    data[m[1]][idx] = m[3] !== undefined ? m[3] : Number(m[4]);
+  if (!text.trim()) return { bssid:[], ssid:[], mode:[], security:[], count:0 };
+  const vars = parseCgiAssignments(text, true);
+  const data = { count: Number(vars.ap_number || 0) };
+  for (const key of ["bssid", "ssid", "mode", "security"]) {
+    data[key] = vars["ap_" + key] || [];
+    if (!Array.isArray(data[key])) throw new Error("Invalid Wi-Fi scan response");
   }
-  if (!data.count && data.ssid.length) data.count = data.ssid.length;
+  if (!data.count) data.count = data.ssid.length;
+  if (!Number.isInteger(data.count) || data.count < 0 || data.count > 256) {
+    throw new Error("Invalid Wi-Fi scan response");
+  }
   return data;
 }
 
@@ -654,37 +1017,80 @@ const SECURITY_LABELS = { 0:"open", 1:"WEP", 2:"WPA-TKIP", 3:"WPA-AES", 4:"WPA2-
 const SECURITY_TO_ENCRYPT = { 0:"0", 1:"1", 2:"2", 3:"3", 4:"4", 5:"5" };
 
 const extraRenderers = {
+  notificationExtras(host, s) {
+    const card = document.getElementById("form-" + s.id).closest(".card");
+    const port = document.getElementById("field_port");
+    if (!port.value || port.value === "0") port.value = s.id === "mail" ? "25" : "21";
+    const auth = document.getElementById("field_auth");
+    const syncAuth = () => {
+      if (!auth) return;
+      for (const name of ["user", "pwd"]) {
+        document.getElementById("field_" + name).closest(".row").style.display = auth.checked ? "" : "none";
+      }
+    };
+    if (auth) {
+      auth.checked = !!document.getElementById("field_user").value;
+      auth.addEventListener("change", syncAuth);
+      syncAuth();
+    }
+    card.querySelector(".actions").appendChild(el("button", { type:"button", onclick:()=>{
+      clearServiceFields(s);
+      syncAuth();
+    } }, "⌫ Clear settings"));
+    card.appendChild(el("p", { class:"hint" }, s.id === "mail"
+      ? "Clear settings only edits this form; use Save to apply. Alarm mail is configured separately under Motion & alarm."
+      : "Clear settings only edits this form; use Save to apply. Alarm FTP uploads are configured separately under Motion & alarm."));
+  },
+  ddnsExtras(host) {
+    const service = document.getElementById("field_service");
+    const hint = el("p", { class:"hint" }, "None disables custom and factory DDNS. Saving may reboot the camera.");
+    host.appendChild(el("div", { class:"card" }, hint));
+    const apply = () => {
+      const custom = service.value !== "0" && service.value !== "18";
+      const proxy = custom && !["1", "8", "9", "17"].includes(service.value);
+      for (const name of ["user", "pwd", "host", "proxy_svr", "proxy_port"]) {
+        const row = document.getElementById("field_" + name).closest(".row");
+        row.style.display = (name.startsWith("proxy_") ? proxy : custom) ? "" : "none";
+      }
+      hint.textContent = service.value === "18"
+        ? "Factory DDNS reads its provisioned credentials from the camera when saving. Saving may reboot the camera."
+        : "None disables custom and factory DDNS. Saving may reboot the camera.";
+    };
+    service.addEventListener("change", apply);
+    apply();
+  },
   // Live-ticking camera clock. Camera `now` is UTC epoch; local wall-clock = now - tz - dst
   // (dst stored negative). Rendered via UTC getters so the browser's own zone doesn't double-apply.
-  async timeNow(host) {
+  async timeNow(host, s, scope) {
     const card = el("div", { class:"card" }, el("h3", null, "Current camera time"));
     const disp = el("div", { class:"lead", style:"font-size:1.5rem;font-variant-numeric:tabular-nums" }, "…");
     card.appendChild(disp);
     card.appendChild(el("p", { class:"hint" }, "Live from the camera clock. Pick your zone + DST below and Save (with NTP on) to correct it."));
     host.appendChild(card);
     try {
-      const st = await getVars("get_status.cgi");
-      const pp = await getVars("get_params.cgi");
+      const st = await getVars("get_status.cgi", scope);
+      const pp = await getVars("get_params.cgi", scope);
+      if (!scope.active) return;
       let local = (Number(st.now) || 0) - (Number(st.tz) || 0) - (Number(pp.daylight_saving_time) || 0);
       const p = n => String(n).padStart(2, "0");
       const DOW = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
       const tick = () => {
-        if (!document.body.contains(disp)) return;   // self-clean when navigated away
+        if (!scope.active) return;
         const d = new Date(local * 1000);
         disp.textContent = DOW[d.getUTCDay()] + " " + d.getUTCFullYear() + "-" + p(d.getUTCMonth() + 1)
           + "-" + p(d.getUTCDate()) + "  " + p(d.getUTCHours()) + ":" + p(d.getUTCMinutes()) + ":" + p(d.getUTCSeconds());
         local += 1;
-        setTimeout(tick, 1000);
+        scope.timeout(tick, 1000);
       };
       tick();
     } catch (err) {
-      disp.textContent = "unavailable: " + err.message;
+      if (scope.active) disp.textContent = "unavailable: " + err.message;
     }
   },
 
   // Wi-Fi card extras: Scan button (inside the card), scan->SSID dropdown with security/BSSID
   // labels + encryption auto-fill, and WEP fields shown only when Encryption = WEP.
-  wifiExtras(host, s) {
+  wifiExtras(host, s, scope) {
     const card = document.getElementById("form-" + s.id) ? document.getElementById("form-" + s.id).closest(".card") : null;
     const enc = document.getElementById("field_wifi_encrypt");
 
@@ -712,11 +1118,12 @@ const extraRenderers = {
       cell.appendChild(el("span", { class:"hint" }, "Scanning… (~15 s)"));
       try {
         await fireGet("wifi_scan.cgi");
+        scope.check();
         let data = { count: 0 };
         for (let waited = 0; waited < 25; waited += 5) {
-          await new Promise(r => setTimeout(r, 5000));
-          const resp = await fetch(cgi("get_wifi_scan_result.cgi"), { credentials:"omit" });
-          data = parseScanResult(await resp.text());
+          await scope.wait(5000);
+          data = parseScanResult(await requestText("get_wifi_scan_result.cgi", "", scope));
+          scope.check();
           if (data.count > 0) break;
         }
         const sel = el("select", { id:"field_wifi_ssid" });
@@ -746,6 +1153,7 @@ const extraRenderers = {
         sel.addEventListener("change", sync);
         sync();   // apply encryption for the first/selected network
       } catch (err) {
+        if (!scope.active) return;
         cell.innerHTML = "";
         cell.appendChild(el("input", { type:"text", id:"field_wifi_ssid" }));
         toast("Scan failed: " + err.message, "err");
@@ -759,7 +1167,7 @@ const extraRenderers = {
   // toggle that reveals the manual IP fields. DHCP is stored as ip="0.0.0.0" on this
   // firmware (verified against stock ip.htm); under DHCP the live address is whatever
   // host we're talking to, so we surface location.hostname rather than the blank stored ip.
-  networkExtras(host, s) {
+  networkExtras(host, s, scope) {
     const formCard = document.getElementById("form-" + s.id)
       ? document.getElementById("form-" + s.id).closest(".card") : null;
     const get = n => { const e = document.getElementById("field_" + n); return e ? e.value : ""; };
@@ -782,13 +1190,15 @@ const extraRenderers = {
         el("div", { class:"k" }, "HTTP port"),   el("div", null, port || "80"),
       ));
     if (formCard && formCard.parentNode) formCard.parentNode.insertBefore(summary, formCard);
-    getVars("get_realip.cgi").then(r => {
+    getVars("get_realip.cgi", scope).then(r => {
+      if (!scope.active) return;
       const show = v => (v && v !== "0.0.0.0") ? v : "—";
       vIp.textContent  = show(r.real_ip);
       vMask.textContent = show(r.real_mask);
       vGw.textContent  = show(r.real_gateway);
       vDns.textContent = show(r.real_dns);
     }).catch(() => {
+      if (!scope.active) return;
       // Fallback (firmware without get_realip): show the host we reached, dashes for the rest.
       vIp.textContent = location.hostname + (isStatic ? "" : " (via DHCP)");
       vMask.textContent = vGw.textContent = vDns.textContent = "—";
@@ -831,6 +1241,11 @@ function renderField(f, cur) {
         if (String(cur) === v) o.selected = true;
         sel.appendChild(o);
       }
+      if (f.name === "service" && cur !== undefined && !Object.hasOwn(f.options, String(cur))) {
+        const current = el("option", { value:String(cur) }, "Unsupported configured service (" + cur + ")");
+        current.selected = true;
+        sel.appendChild(current);
+      }
       return sel;
     }
     case "number": {
@@ -842,7 +1257,7 @@ function renderField(f, cur) {
       return i;
     }
     case "pw": {
-      const i = el("input", { type:"password", id });
+      const i = el("input", { type:"password", id, autocomplete:"off", placeholder:"Re-enter if not shown" });
       i.value = cur ?? "";
       return i;
     }
@@ -856,7 +1271,7 @@ function renderField(f, cur) {
       i.value = (cur ?? f.min ?? 0);
       const out = el("span", { class:"range-val" }, String(i.value));
       i.addEventListener("input", () => { out.textContent = i.value; });
-      return el("span", { style:"display:flex;gap:.6rem;align-items:center;flex:1" }, i, out);
+      return el("span", { class:"range-control" }, i, out);
     }
     default: {
       const i = el("input", { type:"text", id });
@@ -880,6 +1295,12 @@ function collectFields(s) {
 async function saveSchemaSection(s) {
   if (s.danger && !confirm(s.danger + "\n\nProceed?")) return;
   const vals = collectFields(s);
+  // Omitted/empty passwords have undocumented firmware semantics. Require an
+  // explicit value rather than silently overwriting an unreadable saved secret.
+  if (s.fields.some(f => f.type === "pw" && !vals[f.name])) {
+    toast("Enter the password before saving this section. Nothing was sent.", "err");
+    return;
+  }
   const qs = Object.entries(vals).map(([k,v]) => k + "=" + encodeURIComponent(v)).join("&");
   try {
     await fireGet(s.write, qs);
@@ -891,68 +1312,85 @@ async function saveSchemaSection(s) {
 
 // ===== Custom sections =====
 
+function startLiveStream(img, led, reconnectButton, scope) {
+  let cancelRetry = null, retries = 0, exhausted = false, unavailable = false;
+  const indicate = (state, description) => {
+    led.className = "led " + state;
+    led.title = description;
+    led.setAttribute("aria-label", description);
+    reconnectButton.hidden = !unavailable;
+  };
+  const connect = () => {
+    if (!scope.active) return;
+    indicate("warn", "Connecting to live video");
+    img.src = cgi("videostream.cgi") + "&_=" + Date.now();
+  };
+  const onError = () => {
+    if (!scope.active || cancelRetry || exhausted) return;
+    unavailable = true;
+    if (retries >= 5) {
+      exhausted = true;
+      indicate("err", "Video unavailable. Use Reconnect video to try again.");
+      img.removeAttribute("src");
+      return;
+    }
+    const delay = Math.min(1500 * 2 ** retries, 15000);
+    retries++;
+    indicate("warn", "Video disconnected. Retry " + retries + "/5 in " + (delay / 1000) + " s…");
+    cancelRetry = scope.timeout(() => { cancelRetry = null; connect(); }, delay);
+    // Empty src can trigger another image error; removing it avoids fetching '/'.
+    img.removeAttribute("src");
+  };
+  const onLoad = () => {
+    if (!scope.active || exhausted) return;
+    if (cancelRetry) cancelRetry();
+    cancelRetry = null;
+    retries = 0;
+    unavailable = false;
+    indicate("ok", "Live video");
+  };
+  img.addEventListener("error", onError);
+  img.addEventListener("load", onLoad);
+  scope.onCleanup(() => {
+    img.removeEventListener("error", onError);
+    img.removeEventListener("load", onLoad);
+    if (cancelRetry) cancelRetry();
+    img.removeAttribute("src");
+  });
+  connect();
+  return () => {
+    if (!scope.active) return;
+    if (cancelRetry) cancelRetry();
+    cancelRetry = null;
+    retries = 0;
+    exhausted = false;
+    connect();
+  };
+}
+
+function renderLiveVideo(host, scope) {
+  const card = el("div", { class:"card stream" });
+  const img = el("img", { id:"stream", alt:"stream" });
+  const led = el("span", { class:"led warn", id:"ledStream", role:"status", "aria-live":"polite" });
+  const reconnectButton = el("button", { id:"reconnectStream" }, "Reconnect video");
+  const reconnect = startLiveStream(img, led, reconnectButton, scope);
+  reconnectButton.addEventListener("click", reconnect);
+  card.appendChild(el("div", { class:"card-heading" }, el("h3", null, "Live"), led));
+  card.appendChild(img);
+  card.appendChild(reconnectButton);
+  host.appendChild(card);
+}
+
 const customRenderers = {
 
-  console(host) {
-    // Admin-gated debug shell toggle. set_msn.cgi was repurposed on-device (the dead MSN CGI):
-    // its injected handler re-authenticates cam_user/cam_pwd and creates/removes the ramfs
-    // sentinel /tmp/run/nsh.on. nshell (launched by init) binds TCP :9999 only while that
-    // sentinel exists, so enable=1 opens the shell and enable=0 closes it (within ~2 s).
-    const status = el("p", { class:"lead", id:"shStatus" },
-      "Use the buttons below. State can't be read back, so this reflects your last action only.");
-    const hint = el("p", { class:"lead", id:"shHint", style:"display:none;font-family:ui-monospace,Menlo,monospace" });
-
-    function setShell(on) {
-      const cu = encodeURIComponent(AUTH.user), cp = encodeURIComponent(AUTH.pwd);
-      fireGet("set_msn.cgi", "cam_user=" + cu + "&cam_pwd=" + cp + "&enable=" + (on ? 1 : 0))
-        .then(() => {
-          status.textContent = on
-            ? "Shell ENABLED — listening on :9999 within ~2 s."
-            : "Shell DISABLED — listener stops within ~2 s.";
-          if (on) {
-            hint.style.display = "";
-            hint.textContent = "Connect:  nc " + location.hostname + " 9999    (or  telnet "
-              + location.hostname + " 9999)";
-          } else {
-            hint.style.display = "none";
-          }
-          toast(on ? "Debug shell enabled" : "Debug shell disabled", "ok");
-        })
-        .catch(err => toast(err.message, "err"));
-    }
-
-    host.appendChild(el("div", { class:"card" },
-      el("h3", null, "Debug console (telnet shell)"),
-      el("p", { class:"lead" },
-        "Opens an UNAUTHENTICATED root shell on TCP port 9999 for on-device debugging. "
-        + "Only use this on a camera isolated on a trusted VLAN — anyone who can reach port 9999 "
-        + "gets root with no password."),
-      el("p", { class:"lead" },
-        "Off by default and off after every reboot. One session per boot: after you connect and "
-        + "disconnect, reboot the camera to open another session."),
-      status,
-      el("div", { class:"actions" },
-        el("button", { class:"primary", onclick:()=>setShell(true) }, "Enable shell"),
-        el("button", { onclick:()=>setShell(false) }, "Disable shell")),
-      hint));
-  },
-
-  live(host) {
-    const card = el("div", { class:"card stream" });
-    const img = el("img", { id:"stream", alt:"stream" });
-    img.src = cgi("videostream.cgi");
-    img.addEventListener("error", () => {
-      img.src = "";
-      setTimeout(() => { img.src = cgi("videostream.cgi") + "&_=" + Date.now(); }, 1500);
-    });
-    card.appendChild(img);
-    host.appendChild(card);
+  live(host, s, scope) {
+    renderLiveVideo(host, scope);
 
     const padCard = el("div", { class:"card" }, el("h3", null, "PTZ"));
     const pad = el("div", { class:"ptz-pad" });
     // FI8910W decoder commands: 0=up, 2=down, 6=left, 4=right (swapped from
     // the common-net "0/2/4/6"-cheatsheet — this firmware mirrors L/R because
-    // the lens-facing convention differs). 36=center. There are no diagonal
+    // the lens-facing convention differs). 25=center. There are no diagonal
     // commands in stock; we chain two stepped commands instead.
     const DIR_CMD = { U: 0, D: 2, L: 6, R: 4 };
     const PTZ_GRID = [
@@ -962,6 +1400,7 @@ const customRenderers = {
     ];
 
     async function ptzStep(code) {
+      scope.check();
       if (code === "C") {
         // PTZ_CENTER = 25 in this firmware (verified from baseline camera.htm).
         // The old "common cheatsheet" claim of 36 = center is wrong here.
@@ -974,16 +1413,17 @@ const customRenderers = {
       // 6 ≈ 600 ms; we use 700 ms with margin). Single-axis: no wait.
       const STEP_MS = 700;
       for (let i = 0; i < code.length; i++) {
+        scope.check();
         const cmd = DIR_CMD[code[i]];
         if (cmd === undefined) continue;
         await fireGet("decoder_control.cgi", "command=" + cmd + "&onestep=1");
-        if (i < code.length - 1) await new Promise(r => setTimeout(r, STEP_MS));
+        if (i < code.length - 1) await scope.wait(STEP_MS);
       }
     }
 
     for (const [label, code] of PTZ_GRID) {
       const b = el("button", { class: label === "⊙" ? "center" : "" }, label);
-      b.onclick = () => ptzStep(code).catch(err => toast(err.message, "err"));
+      b.onclick = () => ptzStep(code).catch(err => { if (scope.active) toast(err.message, "err"); });
       pad.appendChild(b);
     }
     padCard.appendChild(pad);
@@ -992,34 +1432,79 @@ const customRenderers = {
     const patrolBtn = (cmd, label) =>
       el("button", { onclick:()=>fireGet("decoder_control.cgi","command="+cmd).catch(e=>toast(e.message,"err")) }, label);
     padCard.appendChild(el("div", { class:"row" },
-      el("label", null, "Horizontal"),
-      el("div", { class:"val" }, patrolBtn(28, "H-Patrol"), patrolBtn(29, "Stop H")),
+      el("label", null, "Horizontal patrol"),
+      el("div", { class:"val" }, patrolBtn(28, "Start"), patrolBtn(29, "Stop")),
     ));
     padCard.appendChild(el("div", { class:"row" },
-      el("label", null, "Vertical"),
-      el("div", { class:"val" }, patrolBtn(26, "V-Patrol"), patrolBtn(27, "Stop V")),
+      el("label", null, "Vertical patrol"),
+      el("div", { class:"val" }, patrolBtn(26, "Start"), patrolBtn(27, "Stop")),
     ));
     host.appendChild(padCard);
 
     const pcard = el("div", { class:"card" }, el("h3", null, "Presets"));
+    const presetStatus = el("p", { class:"hint", id:"presetStatus", role:"status" }, "Checking preset settings…");
+    const presetSettings = el("button", { onclick:()=>navigateTo("ptz_misc") }, "PTZ settings");
+    presetSettings.hidden = true;
+    pcard.appendChild(presetStatus);
+    pcard.appendChild(presetSettings);
     const grid = el("div", { class:"preset-grid" });
+    const presetButtons = [];
+    let presetAllowed = false, presetBusy = false;
+    const updatePresetButtons = () => {
+      for (const button of presetButtons) button.disabled = !presetAllowed || presetBusy;
+    };
+    const showPresetSettings = data => {
+      const flag = Number(data.ptz_disable_preset);
+      presetAllowed = flag === 0;
+      presetStatus.hidden = presetAllowed;
+      presetSettings.hidden = presetAllowed;
+      presetStatus.textContent = flag === 1
+        ? "Presets are disabled in the camera. In PTZ settings, turn off Disable presets, save and reboot. Then save each position before using go."
+        : presetAllowed ? "" : "Preset availability could not be checked. Check PTZ settings and reload this page.";
+      updatePresetButtons();
+      return presetAllowed;
+    };
+    const presetAction = async (number, command, save) => {
+      if (!scope.active || !presetAllowed || presetBusy) return;
+      presetBusy = true;
+      updatePresetButtons();
+      try {
+        // Re-check before either action: HTTP 'ok.' alone does not mean that
+        // preset support is enabled or that a physical movement took place.
+        const misc = await getVars("get_misc.cgi", scope);
+        scope.check();
+        if (!showPresetSettings(misc)) return;
+        if (save && !confirm("Overwrite preset " + number + "?")) return;
+        await fireGet("decoder_control.cgi", "command=" + command);
+        if (save && scope.active) toast("Preset " + number + " save command accepted", "ok");
+      } catch (err) {
+        if (scope.active) toast(err.message, "err");
+      } finally {
+        presetBusy = false;
+        updatePresetButtons();
+      }
+    };
     for (let i = 1; i <= 16; i++) {
       const setCmd = 30 + 2 * (i - 1);
       const goCmd = 31 + 2 * (i - 1);
-      const goB = el("button", null, "go " + i);
-      goB.onclick = () => fireGet("decoder_control.cgi", "command=" + goCmd).catch(err => toast(err.message, "err"));
-      const setB = el("button", null, "set " + i);
-      setB.onclick = () => {
-        if (!confirm("Overwrite preset " + i + "?")) return;
-        fireGet("decoder_control.cgi", "command=" + setCmd).then(() => toast("Preset " + i + " saved", "ok")).catch(err => toast(err.message, "err"));
-      };
-      grid.appendChild(el("div", null, goB, " ", setB));
+      const goB = el("button", { id:"presetGo" + i, title:"Go to preset " + i }, i);
+      goB.onclick = () => presetAction(i, goCmd, false);
+      const setB = el("button", { id:"presetSet" + i, title:"Set current position as preset " + i, class:"preset-set" }, "Set " + i);
+      setB.onclick = () => presetAction(i, setCmd, true);
+      presetButtons.push(goB, setB);
+      grid.appendChild(el("div", null, goB, setB));
     }
+    updatePresetButtons();
     pcard.appendChild(grid);
     host.appendChild(pcard);
+    getVars("get_misc.cgi", scope).then(data => {
+      if (scope.active) showPresetSettings(data);
+    }).catch(() => {
+      if (scope.active) showPresetSettings({});
+    });
   },
 
-  status(host) {
+  status(host, s, scope) {
     const card = el("div", { class:"card" }, el("h3", null, "Camera status"));
     const kv = el("div", { class:"kv" }, "Loading…");
     card.appendChild(kv);
@@ -1030,12 +1515,13 @@ const customRenderers = {
     logCard.appendChild(logBox);
     host.appendChild(logCard);
 
-    Promise.all([ getVars("get_status.cgi"), getVars("get_log.cgi") ]).then(([st, lg]) => {
+    Promise.all([ getVars("get_status.cgi", scope), getVars("get_log.cgi", scope) ]).then(([st, lg]) => {
+      if (!scope.active) return;
       kv.innerHTML = "";
       const rows = [
         ["MAC / ID",     st.id],
         ["System ver.",  st.sys_ver],
-        ["Web-UI ver.",  st.app_ver],
+        ["Web-UI ver.",  webUiVersion(st.app_ver)],
         ["Alias",        st.alias],
         ["Camera time",  st.now ? new Date(st.now * 1000).toISOString() : "—"],
         ["TZ offset",    st.tz],
@@ -1049,22 +1535,24 @@ const customRenderers = {
         kv.appendChild(el("div", { class:"k" }, k));
         kv.appendChild(el("div", null, String(v ?? "—")));
       }
-      logBox.textContent = (lg.log_text || "").replace(/\\n/g, "\n");
-    }).catch(err => { kv.textContent = "Error: " + err.message; });
+      logBox.textContent = lg.log_text || "";
+    }).catch(err => { if (scope.active) kv.textContent = "Error: " + err.message; });
   },
 
-  users(host) {
+  users(host, s, scope) {
     const card = el("div", { class:"card" }, el("h3", null, "Users (max 8)"));
+    card.appendChild(el("p", { class:"hint" }, "Delete clears a row locally. Use Save users to apply. At least one Administrator must remain."));
     const wrap = el("div", { id:"users-wrap" }, "Loading…");
     card.appendChild(wrap);
     host.appendChild(card);
 
-    getVars("get_params.cgi").then(data => {
+    getVars("get_params.cgi", scope).then(data => {
+      if (!scope.active) return;
       wrap.innerHTML = "";
       for (let i = 1; i <= 8; i++) {
         const userInp = el("input", { type:"text", id:"u_user" + i, placeholder:"(empty)" });
         userInp.value = data["user" + i + "_name"] || "";
-        const pwdInp = el("input", { type:"password", id:"u_pwd" + i, placeholder:"(unchanged)" });
+        const pwdInp = el("input", { type:"password", id:"u_pwd" + i, placeholder:"Re-enter if not shown" });
         pwdInp.value = data["user" + i + "_pwd"] || "";
         const priSel = el("select", { id:"u_pri" + i });
         [["0","Visitor"],["1","Operator"],["2","Administrator"]].forEach(([v,l])=>{
@@ -1074,17 +1562,18 @@ const customRenderers = {
         });
         wrap.appendChild(el("div", { class:"row" },
           el("label", null, "User " + i),
-          el("div", { class:"val" }, userInp, pwdInp, priSel),
+          el("div", { class:"val user-fields" }, userInp, pwdInp, priSel,
+            el("button", { type:"button", class:"danger", title:"Delete user", "aria-label":"Delete user " + i,
+              onclick:()=>{ clearUserRow(i); userInp.focus(); } }, "⌫")),
         ));
       }
       wrap.appendChild(el("div", { class:"actions" },
         el("button", { class:"primary", onclick:()=>customSavers.usersSave() }, "Save users"),
       ));
-      wrap.appendChild(el("p", { class:"hint" }, "Leave name empty to delete a user slot. Administrator is the only role that can change settings."));
-    });
+    }).catch(err => { if (scope.active) wrap.textContent = "Error: " + err.message; });
   },
 
-  alarm(host) {
+  alarm(host, s, scope) {
     const card = el("div", { class:"card" }, el("h3", null, "Detection & actions"));
     const form = el("div", { class:"kv" }, "Loading…");
     card.appendChild(form);
@@ -1113,7 +1602,8 @@ const customRenderers = {
       ["schedule_enable",       "alarm_schedule_enable",       "Use schedule",             "bool"],
     ];
 
-    getVars("get_params.cgi").then(data => {
+    getVars("get_params.cgi", scope).then(data => {
+      if (!scope.active) return;
       form.innerHTML = "";
       form.className = "";
       for (const [name, readFrom, label, type, opts] of ALARM_FIELDS) {
@@ -1124,12 +1614,12 @@ const customRenderers = {
         ));
       }
       schedHost.innerHTML = "";
-      window.__schedCollect = renderScheduleEditor(schedHost, data, "alarm_schedule");
+      window.__schedCollect = renderScheduleEditor(schedHost, data, "alarm_schedule", scope);
       card.appendChild(el("div", { class:"actions" },
         el("button", { class:"primary", onclick:()=>customSavers.alarmSave(ALARM_FIELDS) }, "Save"),
         el("button", { onclick:()=>navigateTo("alarm") }, "Reload"),
       ));
-    }).catch(err => { form.textContent = "Error: " + err.message; });
+    }).catch(err => { if (scope.active) form.textContent = "Error: " + err.message; });
   },
 
   system(host) {
@@ -1157,18 +1647,9 @@ const customRenderers = {
       ),
     ));
 
-    host.appendChild(el("div", { class:"card" }, el("h3", null, "Web-UI upgrade"),
-      el("p", { class:"hint" }, "Upload a Web-UI .bin built via webui_pack.py. Rollback by uploading the factory bin."),
-      el("form", { action: cgi("upgrade_htmls.cgi"), method:"post", enctype:"multipart/form-data" },
-        el("input", { type:"file", name:"file", accept:".bin" }),
-        " ",
-        el("button", { type:"submit", class:"primary" }, "Upload Web-UI"),
-      ),
-    ));
-
     // === Restore config from a previously-downloaded backup ===
     host.appendChild(el("div", { class:"card" }, el("h3", null, "Config restore"),
-      el("p", { class:"hint" }, "Restore a configuration backup downloaded above. Camera will reboot after restore. The file contains plaintext credentials — handle with care."),
+      el("p", { class:"hint" }, "Restore a configuration backup downloaded above. Camera will reboot after restore. The file contains plaintext credentials, handle with care."),
       el("form", {
         action: cgi("restore_params.cgi"),
         method: "post",
@@ -1185,9 +1666,14 @@ const customRenderers = {
       ),
     ));
 
+    host.appendChild(el("div", { class:"card warning-zone" }, el("h3", null, "Web-UI upgrade"),
+      el("p", { class:"hint" }, "Upload a Web-UI .bin built via webui_pack.py. Rollback by uploading the factory bin."),
+      webUiUpgradeForm(),
+    ));
+
     // === DANGEROUS: full system-firmware upgrade ===
     host.appendChild(el("div", { class:"card danger-zone" }, el("h3", null, "System firmware upgrade ⚠"),
-      el("p", { class:"hint" }, "Replaces the underlying camera/kernel firmware (lr_cmos_*.bin). UNSIGNED on this model — a corrupt or wrong-chipset image bricks the camera with no clean recovery. The Web-UI upgrade above is safe; this one is not."),
+      el("p", { class:"hint" }, "Replaces the underlying camera/kernel firmware (lr_cmos_*.bin). UNSIGNED on this model, a corrupt or wrong-chipset image bricks the camera with no clean recovery. The Web-UI upgrade above is safe; this one is not."),
       el("form", {
         action: cgi("upgrade_firmware.cgi"),
         method: "post",
@@ -1208,26 +1694,153 @@ const customRenderers = {
 
 };
 
+function clearUserRow(index) {
+  document.getElementById("u_user" + index).value = "";
+  document.getElementById("u_pwd" + index).value = "";
+  document.getElementById("u_pri" + index).value = "0";
+}
+
+function clearServiceFields(s) {
+  for (const f of s.fields) {
+    const input = document.getElementById("field_" + f.name);
+    if (f.type === "bool") input.checked = false;
+    else input.value = f.name === "port" ? (s.id === "mail" ? "25" : "21")
+      : (f.type === "select" || f.type === "number") ? "0" : "";
+  }
+}
+
+async function saveNotificationSettings(s) {
+  let vals = collectFields(s);
+  const clearing = !(vals.svr || "").trim();
+  if (clearing) {
+    clearServiceFields(s);
+    vals = collectFields(s);
+    if (s.id === "mail") {
+      for (const name of ["user", "pwd"]) document.getElementById("field_" + name).closest(".row").style.display = "none";
+    }
+  }
+  const port = String(vals.port || (s.id === "mail" ? "25" : "21"));
+  if (!/^\d+$/.test(port) || Number(port) < 1 || Number(port) > 65535) {
+    toast("Port must be 1–65535. Nothing was sent.", "err");
+    return;
+  }
+  let fields = {svr:(vals.svr || "").trim(), port:Number(port)};
+  if (s.id === "mail") {
+    if (!clearing && vals.auth && (!(vals.user || "").trim() || !vals.pwd)) {
+      toast("Enter the SMTP username and password, or turn off SMTP authentication. Nothing was sent.", "err");
+      return;
+    }
+    const tls = String(vals.tls);
+    if (!["0", "1", "2"].includes(tls)) {
+      toast("Choose a supported TLS mode. Nothing was sent.", "err");
+      return;
+    }
+    fields = {...fields, tls:Number(tls), mail_inet_ip:vals.mail_inet_ip ? 1 : 0,
+      user:vals.auth ? vals.user : "", pwd:vals.auth ? vals.pwd : ""};
+    for (const name of ["sender", "receiver1", "receiver2", "receiver3", "receiver4"]) fields[name] = vals[name] || "";
+  } else {
+    if (!clearing && vals.user && !vals.pwd) {
+      toast("Enter the FTP password before saving, or empty the server to clear FTP settings. Nothing was sent.", "err");
+      return;
+    }
+    const interval = String(vals.upload_interval || "0");
+    if (!/^\d+$/.test(interval) || Number(interval) > 86400 || !["0", "1"].includes(String(vals.mode))) {
+      toast("Check the FTP mode and upload interval (0–86400). Nothing was sent.", "err");
+      return;
+    }
+    fields = {...fields, user:vals.user || "", pwd:vals.pwd || "", dir:vals.dir || "",
+      mode:Number(vals.mode), upload_interval:Number(interval)};
+    if (clearing) Object.assign(fields, {filename:"", numberoffiles:0});
+  }
+  try {
+    await fireGet(s.write, Object.entries(fields).map(([k,v]) => k + "=" + encodeURIComponent(v)).join("&"));
+    toast(clearing ? "Settings cleared. Alarm actions are configured separately under Motion & alarm." : s.title + " settings accepted", "ok");
+  } catch (err) { toast("Save failed: " + err.message, "err"); }
+}
+
 const customSavers = {
 
-  imageSave(s) {
+  mailSave(s) { return saveNotificationSettings(s); },
+  ftpSave(s) { return saveNotificationSettings(s); },
+
+  async ddnsSave(s) {
+    const vals = collectFields(s);
+    const service = String(vals.service);
+    if (!Object.hasOwn(DDNS_SERVICE_OPTS, service)) {
+      toast("Choose a supported DDNS service before saving.", "err");
+      return;
+    }
+    const scope = pageScope || appScope;
+    let fields = {service, user:"", pwd:"", host:"", proxy_svr:"", proxy_port:0};
+    try {
+      if (service === "18") {
+        const factory = await getVars("get_factory_ddns.cgi", scope);
+        scope.check();
+        if (!factory.factory_ddns_user || !factory.factory_ddns_pwd || !factory.factory_ddns_host) {
+          toast("Factory DDNS credentials are unavailable. Nothing was sent.", "err");
+          return;
+        }
+        fields = {...fields, user:factory.factory_ddns_user, pwd:factory.factory_ddns_pwd,
+          host:factory.factory_ddns_host, proxy_svr:factory.factory_ddns_proxy_svr || ""};
+      } else if (service !== "0") {
+        const user = vals.user || "", pwd = vals.pwd || "", host = (vals.host || "").trim();
+        if (!user.trim() || !pwd || !host) {
+          toast("Enter the DDNS username, password and hostname before saving. Nothing was sent.", "err");
+          return;
+        }
+        fields = {...fields, user, pwd, host};
+        // Mirror OEM normalization: these providers do not use a proxy.
+        if (!["1", "8", "9", "17"].includes(service)) {
+          const port = String(vals.proxy_port || "0").trim();
+          if (!/^\d+$/.test(port) || Number(port) > 65535) {
+            toast("Proxy port must be 0–65535. Nothing was sent.", "err");
+            return;
+          }
+          fields.proxy_svr = (vals.proxy_svr || "").trim();
+          fields.proxy_port = Number(port);
+        }
+      }
+      scope.check();
+      await fireGet(s.write, Object.entries(fields).map(([k,v]) => k + "=" + encodeURIComponent(v)).join("&"));
+      if (scope.active) toast("DDNS settings accepted. The camera may reboot.", "ok");
+    } catch (err) {
+      if (scope.active) toast("Save failed: " + err.message, "err");
+    }
+  },
+
+  async imageSave(s) {
     const PARAM_CODES = { resolution:0, brightness:1, contrast:2, mode:3, flip:5 };
     const vals = collectFields(s);
-    const calls = Object.entries(vals).map(([k,v]) =>
-      fireGet("camera_control.cgi", "param=" + PARAM_CODES[k] + "&value=" + encodeURIComponent(v))
-    );
-    Promise.all(calls).then(()=>toast("Image saved", "ok")).catch(err=>toast("Save failed: " + err.message, "err"));
+    try {
+      // The legacy camera processes these more predictably one at a time.
+      for (const [k,v] of Object.entries(vals)) {
+        await fireGet("camera_control.cgi", "param=" + PARAM_CODES[k] + "&value=" + encodeURIComponent(v));
+      }
+      toast("Image saved", "ok");
+    } catch (err) { toast("Save failed: " + err.message, "err"); }
   },
 
   usersSave() {
     const parts = [];
+    let hasAdministrator = false;
     for (let i = 1; i <= 8; i++) {
+      // Clearing a username manually must delete its old password/privileges too.
+      if (!document.getElementById("u_user" + i).value.trim()) clearUserRow(i);
       const u = document.getElementById("u_user" + i).value;
       const p = document.getElementById("u_pwd" + i).value;
       const r = document.getElementById("u_pri" + i).value;
+      if (u && !p) {
+        toast("Enter a password for every named user before saving. Nothing was sent.", "err");
+        return;
+      }
+      if (u.trim() && p && r === "2") hasAdministrator = true;
       parts.push("user" + i + "=" + encodeURIComponent(u));
       parts.push("pwd" + i + "=" + encodeURIComponent(p));
       parts.push("pri" + i + "=" + encodeURIComponent(r));
+    }
+    if (!hasAdministrator) {
+      toast("Keep at least one named Administrator with a password. Nothing was sent.", "err");
+      return;
     }
     if (!confirm("Save users? You may lock yourself out.")) return;
     fireGet("set_users.cgi", parts.join("&")).then(()=>toast("Users saved","ok")).catch(err=>toast("Save failed: " + err.message, "err"));
@@ -1255,10 +1868,25 @@ const customSavers = {
   async wifiSave(s) {
     if (s.danger && !confirm(s.danger + "\n\nProceed?")) return;
     const vals = collectFields(s);
+    const scope = pageScope || appScope;
     // Re-read full wifi block so unchanged fields pass through verbatim.
     let data;
-    try { data = await getVars("get_params.cgi"); }
-    catch (err) { toast("Could not read passthrough fields: " + err.message, "err"); return; }
+    try { data = await getVars("get_params.cgi", scope); scope.check(); }
+    catch (err) {
+      if (scope.active) toast("Could not read passthrough fields: " + err.message, "err");
+      return;
+    }
+    if (Number(vals.wifi_encrypt) >= 2 && !vals.wifi_wpa_psk) {
+      toast("Enter the Wi-Fi password before saving. Nothing was sent.", "err");
+      return;
+    }
+    if (Number(vals.wifi_encrypt) === 1) {
+      const key = Number(vals.wifi_defkey) + 1;
+      if (!vals["wifi_key" + key]) {
+        toast("Enter the selected WEP key before saving. Nothing was sent.", "err");
+        return;
+      }
+    }
     const passthrough = [
       "mode", "authtype", "keyformat", "defkey",
       "key1", "key2", "key3", "key4",
@@ -1285,7 +1913,7 @@ const customSavers = {
     ];
     try {
       await fireGet("set_wifi.cgi", parts.join("&"));
-      toast("Wi-Fi saved — camera will reboot to apply", "ok");
+      toast("Wi-Fi saved, camera will reboot to apply", "ok");
     } catch (err) {
       toast("Save failed: " + err.message, "err");
     }
@@ -1314,7 +1942,7 @@ const customSavers = {
     }
     try {
       await fireGet(s.write, parts.join("&"));
-      toast("Network saved — camera will reboot to apply", "ok");
+      toast("Network saved, camera will reboot to apply", "ok");
     } catch (err) {
       toast("Save failed: " + err.message, "err");
     }
@@ -1323,26 +1951,50 @@ const customSavers = {
 
 // ===== Header polling =====
 
+let headerBusy = false;
 async function refreshHeader() {
+  if (headerBusy || webUiUpdateBusy || !appScope.active || !AUTH.user) return;
+  headerBusy = true;
+  const readScope = headerReadScope;
   try {
-    const st = await getVars("get_status.cgi");
+    const st = await getVars("get_status.cgi", readScope);
+    if (!appScope.active || !readScope.active || webUiUpdateBusy) return;
     document.getElementById("aliasPill").textContent = st.alias || "FI8910W";
-    document.getElementById("statText").textContent = "v" + st.app_ver + " / sys " + st.sys_ver;
+    document.title = (st.alias || "FI8910W") + " · Foscam revive";
+    document.getElementById("statText").textContent = "v" + webUiVersion(st.app_ver) + " / sys " + st.sys_ver;
     const led = document.getElementById("ledAlarm");
     led.className = "led " + (st.alarm_status > 0 ? "err" : st.wifi_status ? "warn" : "ok");
     led.title = "alarm=" + st.alarm_status + " wifi=" + st.wifi_status + " ddns=" + st.ddns_status;
   } catch {
-    document.getElementById("statText").textContent = "offline";
-    document.getElementById("ledAlarm").className = "led err";
-  }
+    if (appScope.active && readScope.active && !webUiUpdateBusy) {
+      document.getElementById("statText").textContent = "offline";
+      document.getElementById("ledAlarm").className = "led err";
+    }
+  } finally { headerBusy = false; }
+}
+
+async function pollHeader() {
+  await refreshHeader();
+  appScope.timeout(pollHeader, 15000);
+}
+
+function stopResources() {
+  if (pageScope) pageScope.dispose();
+  headerReadScope.dispose();
+  appScope.dispose();
 }
 
 document.getElementById("refresh").onclick = refreshHeader;
 document.getElementById("logout").onclick = async () => {
+  stopResources();
   clearAuth();
-  await showLogin();
   location.reload();
 };
+window.addEventListener("pagehide", stopResources);
+window.addEventListener("pageshow", event => {
+  // Returning from the browser's back/forward cache must create fresh scopes.
+  if (event.persisted) location.reload();
+});
 
 // ===== Boot =====
 
@@ -1356,8 +2008,7 @@ document.getElementById("logout").onclick = async () => {
   renderNav();
   const initial = location.hash.replace("#", "") || "live";
   navigateTo(initial);
-  refreshHeader();
-  setInterval(refreshHeader, 15000);
+  pollHeader();
 })();
 </script>
 </body>

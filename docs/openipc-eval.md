@@ -11,7 +11,7 @@ OpenIPC is a modern Linux + Buildroot firmware targeting SoCs with MMU and 3.x+ 
 The FI8910W is built around:
 
 | Layer | What we have | What OpenIPC expects |
-|---|---|---|
+| --- | --- | --- |
 | CPU | ARM Faraday core (FA5xx/FA6xx family), **no MMU** | ARM with MMU (Cortex-A or ARM11) |
 | Kernel | uClinux 2.4.20 (2002 vintage) | Linux 3.x or newer |
 | Userland | BFLT flat binaries, gcc 3.0 | ELF, modern toolchain (Buildroot/Yocto) |
