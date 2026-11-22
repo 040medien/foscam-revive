@@ -72,7 +72,7 @@ behavior and settings with special characters on the camera after upload. A
 legitimate response format outside the parser's supported subset will need a
 parser adjustment. The alarm editor deliberately remains hour-based: one enabled
 cell writes four enabled quarters, including when an old partial-hour schedule
-is displayed as an enabled hour. The owner's System-section ordering is retained.
+is displayed as an enabled hour.
 
 ### Web UI upload (2026.11.3, corrected in 2026.11.5 and 2026.11.7)
 
@@ -90,11 +90,11 @@ uploading. Only after the camera returns `ok.` and the accepted message is shown
 does the full three-minute countdown start. Upload time does not consume this wait.
 After the countdown, the page probes the normal page without query parameters,
 using `cache: no-store` and a 10-second deadline. HTTP success or **404** means
-that the server is answering; a response body is not required. The camera owner
-reported that `/?ui_ready=...` returns 404, so cache-busting queries on static
-pages are no longer used. Network errors/timeouts and temporary HTTP errors such
-as 503 keep waiting: checks repeat five seconds after each failed probe, with no
-overlapping requests. A manual **Open camera page** link is also offered.
+that the server is answering; a response body is not required. Static pages can
+return 404 when given cache-busting query parameters, so probes omit them.
+Network errors/timeouts and temporary HTTP errors such as 503 keep waiting:
+checks repeat five seconds after each failed probe, with no overlapping requests.
+A manual **Open camera page** link is also offered.
 
 Once the server responds, `location.reload()` explicitly reloads the current GET
 document, preserving its clean URL/hash. The manual recovery link does the same.
@@ -136,9 +136,8 @@ No setting or reboot is performed automatically. An accepted command is not
 reported as proof of physical movement or a verified stored position.
 
 The OEM command mapping is unchanged: set preset 1 is 30 and go preset 1 is 31.
-The camera owner confirmed Disable presets was checked when set/go appeared to
-do nothing. Actual movement after changing the setting and rebooting still
-needs confirmation on that camera.
+If preset commands are accepted but the camera does not move, check **Disable presets**,
+save the setting, reboot, then set and recall a position.
 See [Foscam FI8910W manual, PT settings](https://www.foscam.es/descarga/FI8910W%20user%20manual.pdf).
 
 ### User deletion (2026.11.6)
@@ -178,8 +177,8 @@ fields are normalized as in stock. Factory service 18 reads provisioned fields
 from `get_factory_ddns.cgi` only when saving and refuses missing factory secrets.
 An unknown configured provider is shown as such until the user selects a
 supported one, rather than silently selecting None. Saving may reboot the camera.
-These requests were checked against the factory UI and offline tests; provider
-registration, external DNS changes and actual camera acceptance remain untested.
+Request fields follow the factory UI and are covered by offline tests. After
+saving, verify the camera response and provider registration before relying on DDNS.
 
 ### Mail and FTP settings (2026.11.11)
 
@@ -198,8 +197,8 @@ Alarm actions are separate: clearing a host does not reset `alarm_mail` or
 `alarm_upload_interval`. To turn off alarm FTP, set **Motion & alarm → Upload
 interval (s)** to 0 and save. Periodic FTP is controlled by the FTP page's
 own interval. No alarm fields are changed by saving/clearing mail or FTP.
-Requests and local clearing are covered by offline tests; saving against the
-camera and SMTP/FTP delivery have not been tested by the agent.
+Requests and local clearing are covered by offline tests. After saving, verify
+SMTP delivery or FTP uploads with a working server.
 
 ### Hint spacing (2026.11.12)
 
@@ -224,7 +223,6 @@ python3 customui/webui_pack.py upload customui/factory-2.4.10.13.bin --host CAME
 The password is requested interactively. If the CGI server is down, this recovery
 method will not work. After an upload timeout, allow the flash write/reboot to
 finish and check camera status before retrying.
-
 
 ## Tools
 

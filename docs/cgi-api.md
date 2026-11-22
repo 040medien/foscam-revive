@@ -14,9 +14,8 @@ The tools use **query-string authentication**, following the factory Web UI:
 For `set_ddns.cgi`, `set_mail.cgi` and `set_ftp.cgi`, the service account itself
 uses `user`/`pwd`. Authenticate the camera with **`cam_user`/`cam_pwd`** instead;
 do not append duplicate `user`/`pwd` keys. URL-encode all values. Browser HTTP
-Basic behavior differs between routes: the owner could authenticate the DDNS
-setter that way, while previous read-CGI tests returned 401. These tools use the
-OEM query parameters and do not rely on a cached browser Basic login.
+Basic authentication behavior differs between routes. Use the OEM query
+parameters rather than relying on a cached browser Basic login.
 
 `set_ddns.cgi` expects the complete provider block: `service`, `user`, `pwd`,
 `host`, `proxy_svr`, `proxy_port`, even when optional strings are empty. For None

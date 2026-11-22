@@ -1,9 +1,8 @@
 # Plan — Admin-toggleable shell daemon (off by default)
 
 **Status:** design validated (T1), implementation not started.
-**Owner context:** read `docs/firmware-re.md` §"CGI dispatcher anatomy + admin-toggle hook (T1)"
-and §"Debug network shell (`nshell`)" first — they hold every offset this plan refers to.
-Memory: `project-daemon-toggle-goal`.
+**Prerequisites:** read `docs/firmware-re.md` §"CGI dispatcher anatomy + admin-toggle hook (T1)"
+and §"Debug network shell (`nshell`)" first as they hold every offset this plan refers to.
 
 ## Objective
 
@@ -35,6 +34,7 @@ after every reboot. This is what makes an unauthenticated shell defensible on a 
 ## Steps
 
 ### Phase 1 — `nsd` supervisor (no camera patch; safe to iterate)  ✅ done 2026-06-08
+
 - [x] Write `firmware/nsd/nsd.c` (freestanding, `fltcc.py` conventions; mirror `ctest.c`).
       Loop polls `open("/tmp/run/nsh.on")` (existence check); present + no child → `vfork`+`execve`
       `/bin/nshell` (no-MMU path, no `fork`); absent + child → `kill(child, SIGTERM)` + blocking
@@ -49,6 +49,7 @@ after every reboot. This is what makes an unauthenticated shell defensible on a 
       `/bin/nshell`. Both PASS.
 
 ### Phase 2 — injected T1 handler + BL retarget  ✅ done 2026-06-08
+
 - [x] Authored as hand-written ARM (form (a)): `firmware/patches/daemon_toggle_handler.s`,
       linked at the cave by `firmware/patches/build_handler.py` (`-Ttext=0x3c914` +
       `--defsym` for the three thunks, so the BLs/ADRs resolve PC-relatively). Output
@@ -73,6 +74,7 @@ after every reboot. This is what makes an unauthenticated shell defensible on a 
       PASS.
 
 ### Phase 3 — assemble the debug build (dry run only)  ✅ done 2026-06-08
+
 - [x] Cloned to `firmware/build_daemon_toggle_fw.py`: layers `all_fixes` **then** `daemon_toggle`
       on `/bin/camera`, adds `/bin/nsd` + `/bin/nshell`, and changes the `init` edit to
       `/bin/nsd &` (supervisor, not the shell). (Stock `init` already does `mkdir /tmp/run`, so
@@ -107,6 +109,7 @@ was unreliable on this no-MMU kernel (clean nsd never opened `:9999` on `enable=
 `vfork`'d at boot first did once — and a priming `vfork`+`_exit` did NOT fix it). Rather than fight
 `vfork`, the supervisor was eliminated: **`init` launches `/bin/nshell &` directly (the proven
 path) and `nshell` self-gates on the sentinel** (`firmware/nshell/shell.s`, rewritten):
+
 - sentinel absent → sleep 2 s, don't bind (`:9999` closed);
 - sentinel present → bind/listen, then **non-blocking `accept`** (`fcntl F_SETFL O_NONBLOCK`) that
   re-checks the sentinel every ~1 s — so `enable=0` closes the listener within ~1-2 s;
@@ -122,17 +125,20 @@ repo as a documented dead-end but are no longer used by the build.
 leaks closed. The toggle feature is the only unreliable part and it is off.
 
 ### Phase 4 — UI toggle (customui, independent of flashing)
+
 - [ ] Add an admin-only toggle in `customui/build_modern/index.htm` that calls
       `set_msn.cgi?enable=1` / `enable=0` (the repurposed CGI) and reflects on/off state.
       Label it clearly as a debug/maintenance shell with the security caveat.
 
 ## Definition of done (this plan)
+
 - A reproducible `/tmp/fw_debug.bin` whose only camera-binary delta vs the production build is the
   one BL retarget + cave write, all Capstone-verified; `nsd` packs clean; UI toggle wired.
 - A short note appended to `docs/firmware-re.md` recording the final handler bytes + cave address.
 - **No flash performed.** Flashing remains a separate user-initiated action.
 
 ## Open questions to resolve during impl
+
 - Exact no-MMU spawn primitive available to `nsd` (`vfork`+`execve` vs `execve` semantics on
   uClinux 2.4.20). Check how `sh` launches `camera`.
 - The `ok.` response: reuse which in-binary responder, or write raw to the conn fd? (Inspect a

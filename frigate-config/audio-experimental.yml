@@ -1,11 +1,17 @@
 # EXPERIMENTAL fragment: REPLACE the matching go2rtc stream in config.yml.
-# First prove /videostream.asf yields usable audio with your camera/FFmpeg.
 # This is audio FROM the camera only. It cannot enable two-way talk.
 # Do not append a second top-level go2rtc key to the same YAML document.
 go2rtc:
   streams:
     foscam_fi8910w:
       - "ffmpeg:http://192.168.1.88/videostream.asf?user={FRIGATE_FOSCAM_USER}&pwd={FRIGATE_FOSCAM_PASSWORD}#video=h264#audio=aac#audio=opus"
+
+# If ASF audio is quiet, add #raw=-af volume=12dB to the end of the stream URL.
+# This raises both audio tracks on the Frigate host; it also raises background noise.
+# Frigate's web/API editor rejects #raw= so edit the config file directly,
+# then restart Frigate and reopen live view.
+# Try 6dB if loud sounds distort, or 18dB if speech is still too quiet.
+# Remove the suffix to restore the original level and allow GUI stream edits.
 
 # Optional audio-event detection AFTER proving this source has audio:
 # Add "audio" to the camera ffmpeg input roles, then add under that camera:

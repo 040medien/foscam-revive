@@ -1,10 +1,9 @@
 # FI8910W with Frigate
 
 Target: **Frigate 0.18.3**, checked against its published configuration schema.
-This is a comprehensive starting template for this legacy camera, not a claim
-that every Frigate feature can be enabled on it. No Frigate instance or camera
-audio stream has been tested with these files yet. Video and CGI PTZ were
-confirmed separately by the camera owner on stock 11.37.2.65.
+Use this template for video restreaming, detection, recording and separate Home
+Assistant PTZ controls. Use the optional ASF fragment for microphone audio.
+Validate the configuration and test each enabled feature on your installation.
 
 ## Capabilities
 
@@ -108,13 +107,33 @@ The stop script sends all four direction-stop commands and both patrol stops.
 configuration. Only try it after the video-only configuration works. Replace
 the matching go2rtc stream rather than appending a duplicate `go2rtc` section.
 It switches the source to `/videostream.asf` and requests H.264, AAC and Opus
-transcoding. Whether the stock camera actually returns usable audio in that
-container is unverified. If the probe/transcoder fails, return to MJPEG.
+transcoding. If the probe/transcoder fails on your setup, return to MJPEG.
+The default fragment has no custom FFmpeg arguments, so it can be saved through
+Frigate's GUI configuration editor.
 
 If audio works, verify listening in go2rtc and then Frigate; separately test any
 recorded audio or optional audio-event detection. Comments in the fragment show
 the additional audio role/settings. This still does **not** enable the speaker
 or the browser microphone/talk button. There is no fake RTSP-backchannel setting.
+
+### Testing microphone gain
+
+If ASF audio is quiet, add `#raw=-af volume=12dB` to the end of the stream URL.
+The fragment includes this as an optional comment, not an active setting.
+This applies +12 dB gain on the Frigate host before AAC/Opus encoding; it does not
+change the camera. Frigate 0.18.3 rejects new `#raw=` sources through its web/API
+config editor with “Restricted go2rtc stream source”. For this test, back up and
+edit the trusted configuration file directly using your deployment's file editor
+or host filesystem, then restart Frigate. Preserve the existing stream name.
+Keep the literal space in `-af volume=12dB`. A named `#raw=` template is also
+rejected by the web/API check. No global arbitrary-exec override is needed for
+the direct-file workflow. Reopen live view so the FFmpeg producer restarts.
+Compare speech at the same distance and playback volume as before.
+
+Start with low speaker/headphone volume. If loud sounds distort, try `6dB`.
+If speech remains too quiet, try `18dB` in small steps while checking background
+noise. Remove the entire `#raw=-af volume=12dB` suffix to restore the original
+level. Amplification also raises noise and cannot recover missing detail.
 
 ## Validation and sources
 
@@ -134,6 +153,7 @@ by your running instance. Always validate against your installed Frigate too.
 - [Frigate ONVIF PTZ configuration](https://docs.frigate.video/configuration/advanced/reference/)
 - [Frigate live view and two-way talk](https://docs.frigate.video/configuration/live/)
 - [go2rtc supported two-way protocols](https://github.com/AlexxIT/go2rtc#two-way-audio)
+- [Frigate 0.18.3 source validation](https://github.com/blakeblackshear/frigate/blob/v0.18.3/frigate/util/services.py)
 - [go2rtc FFmpeg transcoding](https://github.com/AlexxIT/go2rtc/blob/master/internal/ffmpeg/README.md)
 - [Frigate 0.18.3 schema fixture](https://github.com/blakeblackshear/frigate/blob/v0.18.3/web/e2e/fixtures/mock-data/config-schema.json)
 - [Frigate 0.18.3 secret substitution](https://github.com/blakeblackshear/frigate/blob/v0.18.3/docker/main/rootfs/usr/local/go2rtc/create_config.py)

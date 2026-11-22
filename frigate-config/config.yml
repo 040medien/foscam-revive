@@ -6,6 +6,15 @@
 mqtt:
   enabled: false
 
+# Optional MQTT for Home Assistant's Frigate integration: REPLACE mqtt above.
+# mqtt:
+#   enabled: true
+#   host: "{FRIGATE_MQTT_HOST}"
+#   user: "{FRIGATE_MQTT_USER}"
+#   password: "{FRIGATE_MQTT_PASSWORD}"
+#   topic_prefix: frigate
+#   client_id: frigate
+
 detectors:
   cpu:
     type: cpu  # Portable starting point; replace with your supported accelerator.
@@ -82,12 +91,3 @@ cameras:
     # Draw zones/motion masks for YOUR view in Frigate after installation.
     # A PTZ move changes their meaning; keep a fixed preset for detection.
     # No onvif section: CGI PTZ is provided separately through Home Assistant.
-
-# Optional MQTT for Home Assistant's Frigate integration: REPLACE mqtt above.
-# mqtt:
-#   enabled: true
-#   host: "{FRIGATE_MQTT_HOST}"
-#   user: "{FRIGATE_MQTT_USER}"
-#   password: "{FRIGATE_MQTT_PASSWORD}"
-#   topic_prefix: frigate
-#   client_id: frigate

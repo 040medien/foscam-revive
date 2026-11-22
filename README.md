@@ -15,49 +15,59 @@ the camera **on an isolated local network**. Updates still carry flash-write ris
 
 ## What's included
 
-Four independent pieces — use any or all of them:
+Choose the parts you need. Each can be used independently:
 
-### 1. A modern web interface (`customui/`) — ✅ working
+### 1. Modern web interface ✅
+
+[Setup guide](docs/customui-workflow.md) · [Source files](customui/)
 
 A clean, mobile-friendly replacement for the camera's dated built-in web page. It
 loads through the camera's own "update web files" feature. This has less risk than
 replacing system firmware but still writes flash. Keep the factory Web UI for
 recovery while the CGI server remains accessible. See the
-[preparation and installation workflow](docs/customui-workflow.md). Implemented:
+[preparation and installation workflow](docs/customui-workflow.md).
 
-- **Live video** view straight from the camera
-- **Pan / tilt controls** with a directional pad, plus **16 saved positions (presets)** and **horizontal / vertical patrol**
-- **Picture settings** — brightness (as a slider), contrast, mode, flip, resolution
-- **Network page** that shows the camera's *current* IP, gateway and DNS, and only asks for manual settings if you choose a fixed (static) IP
-- **Wi-Fi setup** (network name, security type, password)
-- **Motion-detection schedule** — a simple hour-by-hour grid
-- **Status page and recent activity log**
-- **Backup / restore** of the camera's settings, and **reboot**
-- **Works on phones and tablets** (responsive layout)
-- The prepared stock-firmware interface omits the debug shell console.
-- A calendar build version appears after the OEM Web UI version, e.g.
-  `2.4.10.13 (2026.11.0)`.
+Implemented:
+
+- **Live video** directly from the camera, with connection status and recovery controls
+- **Pan and tilt controls** with a directional pad, 16 saved positions (presets), and horizontal/vertical patrol
+- **Picture settings** for brightness, contrast, mode, flip and resolution, with a live preview
+- **Network settings** showing the current IP, gateway and DNS, with manual fields for a fixed IP address
+- **Wi-Fi setup** for the network name, security type and password
+- **Motion-detection schedule** with an hour-by-hour grid
+- **Status and activity** with camera information and a recent activity log
+- **User management** with row deletion and protection against removing the last administrator
+- **DDNS, mail and FTP settings** with separate camera and service credentials
+- **Backup and maintenance** for configuration backup/restore, Web UI updates and rebooting
+- **Responsive layout** for desktops, phones and tablets
+- **Stock-firmware compatibility** with the debug shell console omitted
+- **Calendar build version** shown after the OEM Web UI version, such as `2.4.10.13 (2026.11.12)`
 
 ![Desktop view of the modern web interface](docs/images/desktop-ui.png)
 
 ![Mobile view of the modern web interface](docs/images/mobile-ui.png)
 
-### 2. Home Assistant integration (`ha-config/`) — ✅ working
+### 2. Home Assistant integration ✅
+
+[Setup guide and configuration](ha-config/)
 
 Drop-in configuration so [Home Assistant](https://www.home-assistant.io/) can show
 the live picture and snapshots, drive pan/tilt and presets, reboot the camera, and
-display its status — talking to the camera directly, with no extra services or add-ons.
+display its status. It talks directly to the camera, with no extra services or add-ons.
 It's pure configuration (YAML); you fill in your own camera address and password.
 
-### 3. Security & firmware fixes (`firmware/`) — 🔬 advanced / optional
+### 3. Security and firmware fixes 🔬
+
+**Advanced and optional.** [Analysis notes](docs/firmware-re.md) · [Tools](firmware/)
 
 Reverse-engineering notes and tooling, plus optional on-device fixes for the worst
-problems — most importantly, stopping the camera from leaking saved passwords, and
-stopping it from "phoning home" to the maker's servers. These involve modifying the
-camera's internal software and are for advanced users only. **You supply your own
+problems. These can prevent saved-password disclosure and block connections to
+the maker's servers. They involve modifying the camera's internal software and are for advanced users only. **You supply your own
 firmware** (see below); none is included here.
 
-### 4. Frigate template (`frigate-config/`) — prepared, deployment testing pending
+### 4. Frigate template
+
+**Prepared; deployment testing pending.** [Setup guide and configuration](frigate-config/)
 
 Video restreaming, object detection, recordings, snapshots and retention settings
 targeting Frigate 0.18.3, plus Home Assistant CGI controls for PTZ/patrol/presets.
@@ -75,8 +85,8 @@ included. See the [Frigate setup guide](frigate-config/README.md).
 ## No firmware redistributed
 
 This repository contains **no Foscam firmware**. The factory image and any extracted
-files are never stored here — `customui/get-baseline.sh` downloads the official image
-from Foscam's own server when you run it, and checks it for integrity. The `firmware/`
+files are excluded from version control. Run `customui/get-baseline.sh` to download
+the official image from Foscam's server and verify its integrity. The `firmware/`
 folder ships only original analysis tools, notes, and fixes; you provide the firmware
 yourself. "Foscam" and "FI8910W" are trademarks of their respective owner; this is an
 independent, non-affiliated project for keeping your own camera working.
@@ -85,10 +95,9 @@ independent, non-affiliated project for keeping your own camera working.
 
 - Foscam FI8910W ("Pan & Tilt"), with its built-in web server
 - Default web port: 80
-- Login is passed in the web address itself (`?user=…&pwd=…`), not a normal login box —
-  another reason to keep the camera off the internet
+- The stock CGI API passes login credentials in request URLs (`?user=…&pwd=…`).
+  The modern UI provides a login form, but the camera API still uses these URLs.
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
-</content>
+MIT. See [LICENSE](LICENSE).

@@ -279,8 +279,9 @@ no `;`, few external binaries — `cat` works, `id`/`uname` absent).
 
 ## CGI dispatcher anatomy + admin-toggle hook (T1, design-validated 2026-06-08)
 
-End goal: make the shell daemon **admin-toggleable from the UI, off by default** (see memory
-`project-daemon-toggle-goal`). The recon below validates the lowest-risk on-device hook for it.
+End goal: make the shell daemon **admin-toggleable from the UI, off by default**
+(see [implementation plan](plans/daemon-toggle.md)). The analysis below validates
+the lowest-risk on-device hook for it.
 
 ### The dispatcher is a flat `strcmp` if-else chain (not a jump table)
 
