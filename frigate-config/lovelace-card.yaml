@@ -1,0 +1,95 @@
+# Home Assistant dashboard card. Replace camera.foscam_fi8910w with the actual
+# camera entity created by the Frigate integration; install home-assistant-ptz.yaml.
+type: vertical-stack
+cards:
+  - type: picture-elements
+    camera_image: camera.foscam_fi8910w
+    camera_view: live
+    elements:
+      - type: icon
+        icon: mdi:chevron-up
+        title: Up
+        tap_action:
+          action: perform-action
+          perform_action: script.foscam_frigate_move
+          data: {action: up}
+        style: {top: 15%, left: 50%, color: white}
+      - type: icon
+        icon: mdi:chevron-down
+        title: Down
+        tap_action:
+          action: perform-action
+          perform_action: script.foscam_frigate_move
+          data: {action: down}
+        style: {top: 85%, left: 50%, color: white}
+      - type: icon
+        icon: mdi:chevron-left
+        title: Left
+        tap_action:
+          action: perform-action
+          perform_action: script.foscam_frigate_move
+          data: {action: left}
+        style: {top: 50%, left: 10%, color: white}
+      - type: icon
+        icon: mdi:chevron-right
+        title: Right
+        tap_action:
+          action: perform-action
+          perform_action: script.foscam_frigate_move
+          data: {action: right}
+        style: {top: 50%, left: 90%, color: white}
+      - type: icon
+        icon: mdi:target
+        title: Center
+        tap_action:
+          action: perform-action
+          perform_action: script.foscam_frigate_move
+          data: {action: home}
+        style: {top: 50%, left: 50%, color: white}
+  - type: horizontal-stack
+    cards:
+      - type: button
+        name: Stop
+        icon: mdi:stop
+        tap_action:
+          action: perform-action
+          perform_action: script.foscam_frigate_stop
+      - type: button
+        name: H-Patrol
+        icon: mdi:arrow-left-right
+        tap_action:
+          action: perform-action
+          perform_action: script.foscam_frigate_move
+          data: {action: patrol_horizontal}
+      - type: button
+        name: V-Patrol
+        icon: mdi:arrow-up-down
+        tap_action:
+          action: perform-action
+          perform_action: script.foscam_frigate_move
+          data: {action: patrol_vertical}
+  - type: horizontal-stack
+    cards:
+      - type: button
+        name: Preset 1
+        icon: mdi:map-marker
+        tap_action:
+          action: perform-action
+          perform_action: script.foscam_frigate_move
+          data: {action: preset_go, preset: 1}
+      - type: button
+        name: Preset 2
+        icon: mdi:map-marker-multiple
+        tap_action:
+          action: perform-action
+          perform_action: script.foscam_frigate_move
+          data: {action: preset_go, preset: 2}
+      - type: button
+        name: Save preset 1
+        icon: mdi:content-save
+        tap_action:
+          action: perform-action
+          perform_action: script.foscam_frigate_move
+          data: {action: preset_set, preset: 1}
+          confirmation:
+            text: Overwrite camera preset 1 with the current position?

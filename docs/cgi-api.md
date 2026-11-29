@@ -7,16 +7,38 @@ Live device on 2026-06-07:
 
 ## Authentication
 
-The FI8910W uses **query-string auth**, not HTTP Basic Auth:
+The tools use **query-string authentication**, following the factory Web UI:
 
-    GET /get_status.cgi?user=admin&pwd=secret
+    GET /get_status.cgi?user=CAMERA_USER&pwd=CAMERA_PASSWORD
 
-HTTP Basic Auth returns 401 even with correct credentials. Both `user` and `pwd` must be URL-encoded.
+For `set_ddns.cgi`, `set_mail.cgi` and `set_ftp.cgi`, the service account itself
+uses `user`/`pwd`. Authenticate the camera with **`cam_user`/`cam_pwd`** instead;
+do not append duplicate `user`/`pwd` keys. URL-encode all values. Browser HTTP
+Basic authentication behavior differs between routes. Use the OEM query
+parameters rather than relying on a cached browser Basic login.
+
+`set_ddns.cgi` expects the complete provider block: `service`, `user`, `pwd`,
+`host`, `proxy_svr`, `proxy_port`, even when optional strings are empty. For None
+(service 0), send empty provider strings and port 0. Factory DDNS is service 18
+and uses fields from `get_factory_ddns.cgi`. Without `next_url`, the UI expects
+an `ok.` acknowledgement instead of navigating to a factory redirect page.
+
+`set_mail.cgi` expects `svr`, `port`, `tls`, `mail_inet_ip`, `user`, `pwd`,
+`sender`, and `receiver1` through `receiver4`. The read variable is `mail_tls`,
+but the write parameter is **`tls`**. Without SMTP authentication, send empty
+service `user`/`pwd`. These names follow the pinned factory `mail.htm`.
+
+`set_ftp.cgi` uses `upload_interval` for periodic uploads. Alarm-triggered FTP
+has a separate `set_alarm.cgi` `upload_interval` (read as
+`alarm_upload_interval`). Zero disables the corresponding upload trigger.
+Clearing the FTP destination alone does not reset the alarm configuration.
+The modern UI's empty-server save clears FTP credentials and periodic uploads;
+it never changes the alarm block implicitly.
 
 ### Security notes
 
 | Issue | Detail |
-|---|---|
+| --- | --- |
 | Plaintext credential disclosure | `get_params.cgi` returns **every user's password and the WPA-PSK** in plain text. Camera must never be reachable from untrusted networks. |
 | `check_user.cgi` echoes own password | Returns `var pwd='...'` |
 | HTTP only | No TLS available |
@@ -27,7 +49,7 @@ HTTP Basic Auth returns 401 even with correct credentials. Both `user` and `pwd`
 ### Status / configuration (read)
 
 | CGI | Returns | Notes |
-|---|---|---|
+| --- | --- | --- |
 | `get_status.cgi` | Device id, firmware, alias, time, alarm/wifi/ddns/upnp/p2p status | Cheap, ~600 B |
 | `get_params.cgi` | Full configuration dump — users (incl. passwords!), wifi (incl. PSK!), DDNS, mail, FTP, alarm schedule, MSN | **Returns plaintext credentials** |
 | `get_camera_params.cgi` | resolution, brightness, contrast, mode (50/60 Hz), flip, fps | |
@@ -52,7 +74,7 @@ HTTP Basic Auth returns 401 even with correct credentials. Both `user` and `pwd`
 Returns `ok.` (single line plain text). With `onestep=1` a single step is performed; without, motion continues until stopped.
 
 | command | action |
-|---|---|
+| --- | --- |
 | 0 | up |
 | 1 | stop up |
 | 2 | down |
@@ -69,6 +91,12 @@ Returns `ok.` (single line plain text). With `onestep=1` a single step is perfor
 | 30 + 2·N (N=0..15) | **set** preset N+1 — even codes 30,32,… (stock `setpreset` = `decoder_control(preset.value)`) |
 | 31 + 2·N (N=0..15) | **goto** preset N+1 — odd codes 31,33,… (stock `gopreset` = `decoder_control(preset.value+1)`) |
 
+Preset commands can return `ok.` without acting when presets are disabled.
+Check `get_misc.cgi` → `ptz_disable_preset`: turn **Disable presets** off in PTZ
+settings, save and reboot before testing set/go. Save a position first, move away
+with the arrows, then go to that position. The command mapping above is unchanged.
+See the [FI8910W manual, PT settings](https://www.foscam.es/descarga/FI8910W%20user%20manual.pdf).
+
 ### Image controls — `camera_control.cgi`
 
     GET /camera_control.cgi?param=P&value=V&user=&pwd=
@@ -76,7 +104,7 @@ Returns `ok.` (single line plain text). With `onestep=1` a single step is perfor
 Returns `ok.`.
 
 | param | meaning | value range |
-|---|---|---|
+| --- | --- | --- |
 | 0 | resolution | 8 = QVGA 320×240, 32 = VGA 640×480 (per stock camera.htm + live device) |
 | 1 | brightness | 0..255 (steps of 16) |
 | 2 | contrast | 0..6 |
@@ -87,7 +115,7 @@ Returns `ok.`.
 ### Media
 
 | CGI | Output |
-|---|---|
+| --- | --- |
 | `snapshot.cgi` | Single `image/jpeg`, ~10 KB at 640×480 |
 | `videostream.cgi` | `multipart/x-mixed-replace; boundary=ipcamera`. Each part: `Content-Type: image/jpeg` + `Content-Length:` + JPEG payload. ~7–8 fps at 640×480 in tests. |
 | `videostream.asf` | Same content stream, ASF container (legacy WMP) |

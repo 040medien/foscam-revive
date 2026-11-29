@@ -30,7 +30,7 @@ Extract with `firmware/extract_romfs.py` (custom, ~80 lines of Python).
 ## Userland inventory (`rootfs/bin/`)
 
 | Binary | Size | Format | Role |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `camera` | 482,661 | BFLT v4 gzip | **THE daemon** — webserver + CGIs + streaming + motion + PTZ |
 | `wpa_supplicant` | 96,327 | BFLT | WPA auth |
 | `mypppd/pppd` | 95,008 | BFLT | PPP daemon |
@@ -160,7 +160,7 @@ The block shape (wifi_wpa_psk example, Capstone-verified):
 Replace each first-byte `LDRSB` (4 bytes) with `MOV r3, #0` = `00 30 a0 e3` (`0xe3a03000`). All sites preserve instruction length and touch no pool entries → **no relocation-table updates**. Implemented in `firmware/patches/get_params_pwd_neuter.py`.
 
 | Field            | camera.raw offset | Original bytes (LE) | Original mnemonic       |
-|------------------|-------------------|---------------------|-------------------------|
+| ------------------ | ------------------- | --------------------- | ------------------------- |
 | `user1-8_pwd`    | `0x28fd4`         | `d0 30 d4 e1`       | `LDRSB r3, [r4]`        |
 | `dev2-9_pwd`     | `0x292e8`         | `d4 30 96 e1`       | `LDRSB r3, [r6, r4]`    |
 | `wifi_key1`      | `0x29854`         | `d0 30 d4 e1`       | `LDRSB r3, [r4]`        |
@@ -232,7 +232,7 @@ A redacting proxy is off the table: it only stops leaks for clients routed throu
 The factory DDNS client phones home to Foscam to keep `your-cam.myfoscam.org` pointed at the camera's IP. Two hardcoded hostnames in `camera.raw` are the update-server targets (both fed to `gethostbyname` at `0xbceac`, whose NULL result branches to a no-connection error path):
 
 | Offset | Original | Patched to |
-|---|---|---|
+| --- | --- | --- |
 | `0xc92f0` | `ddns.myfoscam.org` (factory update via `twupdate.aspx?…&acod=`) | `127.0.0.1` (NUL-padded) |
 | `0xc975c` | `www.myfoscam.org` | `127.0.0.1` (NUL-padded) |
 
@@ -279,8 +279,9 @@ no `;`, few external binaries — `cat` works, `id`/`uname` absent).
 
 ## CGI dispatcher anatomy + admin-toggle hook (T1, design-validated 2026-06-08)
 
-End goal: make the shell daemon **admin-toggleable from the UI, off by default** (see memory
-`project-daemon-toggle-goal`). The recon below validates the lowest-risk on-device hook for it.
+End goal: make the shell daemon **admin-toggleable from the UI, off by default**
+(see [implementation plan](plans/daemon-toggle.md)). The analysis below validates
+the lowest-risk on-device hook for it.
 
 ### The dispatcher is a flat `strcmp` if-else chain (not a jump table)
 
@@ -313,7 +314,7 @@ handler replicating `cmp r1,#2; bgt ok; <reject>` is admin-only by construction.
 ### Reusable in-binary thunks (confirmed via xref + disasm)
 
 | Addr | Function | Signature |
-|---|---|---|
+| --- | --- | --- |
 | `0x25ec8` | get_query_param | `(char *name) -> char* value or 0` |
 | `0xbc700` | strcmp | `(a, b)` |
 | `0xbc6e4` | memset | `(dst, val, len)` |
@@ -382,7 +383,7 @@ secured production fw.
 Gathered live via the `nshell` root shell (`/proc`, filesystem):
 
 | | |
-|---|---|
+| --- | --- |
 | SoC | Winbond **W90N745** rev 1 — ARM7TDMI (ARMv4T), **no-MMU**, ~80 MHz (BogoMIPS 39.83) |
 | RAM | 14.5 MB total, ~6 MB free |
 | Flash | 4 MB; `/dev` has `mtd0/mtd1`, `nftla` (NAND+NFTL), `rom0` (romfs block) |

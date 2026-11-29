@@ -26,7 +26,7 @@ Entry is `serverpush.htm` (MJPEG-stream mode; the alternative `live.htm` uses an
 ### `get_status.cgi` — runtime telemetry (no writes)
 
 | Variable | Type | Meaning |
-|---|---|---|
+| --- | --- | --- |
 | `id` | hex MAC | Device ID = MAC without colons |
 | `sys_ver` | A.B.C.D | System firmware version |
 | `app_ver` | A.B.C.D | Web-UI version |
@@ -48,7 +48,7 @@ Entry is `serverpush.htm` (MJPEG-stream mode; the alternative `live.htm` uses an
 ### `get_camera_params.cgi` — image plane (writes via `camera_control.cgi`)
 
 | Variable | Range | `camera_control.cgi?param=` |
-|---|---|---|
+| --- | --- | --- |
 | `resolution` | 8 = QVGA 320×240, 32 = VGA 640×480 | 0 |
 | `brightness` | 0..255 (step 16) | 1 |
 | `contrast` | 0..6 | 2 |
@@ -59,7 +59,7 @@ Entry is `serverpush.htm` (MJPEG-stream mode; the alternative `live.htm` uses an
 ### `get_misc.cgi` — PTZ/LED (writes via `set_misc.cgi`)
 
 | Variable | Range |
-|---|---|
+| --- | --- |
 | `led_mode` | 1=on, 2=off (per stock ip.htm; written via set_misc.cgi) |
 | `ptz_center_onstart` | 0/1 |
 | `ptz_auto_patrol_interval` | seconds |
@@ -94,8 +94,16 @@ Entry is `serverpush.htm` (MJPEG-stream mode; the alternative `live.htm` uses an
 #### Mail / SMTP — `set_mail.cgi`
 `mail_svr`, `mail_port`, `mail_tls`, `mail_user`, `mail_pwd`, `mail_sender`, `mail_receiver1..4`, `mail_inet_ip`
 
+The setter uses `tls` rather than `mail_tls` and includes `mail_inet_ip`.
+SMTP authentication off sends empty service `user`/`pwd`.
+
 #### FTP — `set_ftp.cgi`
 `ftp_svr`, `ftp_port`, `ftp_user`, `ftp_pwd`, `ftp_dir`, `ftp_mode` (0/1 = port/passive), `ftp_retain`, `ftp_upload_interval`, `ftp_filename`, `ftp_numberoffiles`, `ftp_schedule_enable`, `ftp_schedule_{sun..sat}_{0..2}` (3 bitmasks × 7 days = 24 h × 7)
+
+Periodic uploads (`ftp_upload_interval`, written as `upload_interval`) and alarm
+uploads (`alarm_upload_interval`) are separate. Clearing the FTP form resets
+periodic uploads but does not change alarm actions. Set the alarm upload interval
+to zero separately to disable that trigger.
 
 #### Alarm engine — `set_alarm.cgi`
 `alarm_motion_armed` 0/1, `alarm_motion_sensitivity` 0..10, `alarm_motion_compensation` 0/1, `alarm_input_armed` 0/1, `alarm_ioin_level` 0/1, `alarm_sounddetect_armed` 0/1, `alarm_sounddetect_sensitivity` 0..10, `alarm_iolinkage` 0/1, `alarm_preset` int, `alarm_ioout_level` 0/1, `alarm_mail` 0/1, `alarm_upload_interval` s, `alarm_http` 0/1, `alarm_msn` 0/1, `alarm_http_url` string, `alarm_schedule_enable` 0/1, `alarm_schedule_{sun..sat}_{0..2}`
@@ -115,7 +123,7 @@ For i ∈ 2..9: `devI_alias`, `devI_host`, `devI_port`, `devI_user`, `devI_pwd`
 ## Write CGIs used by stock UI
 
 | Endpoint | UI page | Params (from JS grep) | Risk |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `set_alias.cgi` | alias.htm | `alias` | low |
 | `set_datetime.cgi` | datetime.htm | `ntp_svr`, `tz`, `daylight_saving_time` | low |
 | `set_misc.cgi` | ptz.htm | PTZ patrol + `led_mode` | low |
@@ -125,7 +133,7 @@ For i ∈ 2..9: `devI_alias`, `devI_host`, `devI_port`, `devI_user`, `devI_pwd`
 | `set_wifi.cgi` | wireless.htm | full wifi block + `channel` | med (lockout-WLAN) |
 | `set_pppoe.cgi` | adsl.htm | `pppoe_user`,`pppoe_pwd`,`pppoe_enable` | low |
 | `set_upnp.cgi` | upnp.htm | `enable` | low |
-| `set_ddns.cgi` | ddns.htm | `service`,`user`,`pwd` + factory variant | low |
+| `set_ddns.cgi` | ddns.htm | `service`,`user`,`pwd`,`host`,`proxy_svr`,`proxy_port`; camera auth `cam_user`/`cam_pwd` | low |
 | `set_mail.cgi` | mail.htm | mail block | low |
 | `set_ftp.cgi` | ftp.htm | ftp block + schedule | low |
 | `set_msn.cgi` | msn.htm | msn block (defunct) | low |
@@ -147,7 +155,7 @@ For i ∈ 2..9: `devI_alias`, `devI_host`, `devI_port`, `devI_user`, `devI_pwd`
 These exist inside `/bin/camera` but no `.htm`/`.js` in the shipping Web-UI invokes them. Parameter sets below are hypotheses — confirm via Ghidra (`firmware/camera.raw`, load as raw ARM:LE:32, XREF the CGI-name strings).
 
 | Endpoint | Likely purpose | Param hypotheses | Risk |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `check_user.cgi` | Validate creds (echoes pw!) | — | low |
 | `check_user2.cgi` | Variant | — | low |
 | `comm_write.cgi` | Serial/UART write (debug?) | `port=`, `data=`? | **high — possible backdoor** |
@@ -169,7 +177,7 @@ These exist inside `/bin/camera` but no `.htm`/`.js` in the shipping Web-UI invo
 ## UI section plan for the modern build (Task #4)
 
 | Section | Read | Write | Risk gating |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Live | `videostream` / `snapshot` | `decoder_control` | none |
 | Image | `get_camera_params` | `camera_control` | none |
 | Network | `get_params` | `set_network`, `set_pppoe`, `set_upnp`, `set_ddns` | confirm IP change |
