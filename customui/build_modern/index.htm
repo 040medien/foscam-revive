@@ -1314,6 +1314,7 @@ async function saveSchemaSection(s) {
 
 function startLiveStream(img, led, reconnectButton, scope) {
   let cancelRetry = null, retries = 0, exhausted = false, unavailable = false;
+  let suspended = false, lastTick = Date.now();
   const indicate = (state, description) => {
     led.className = "led " + state;
     led.title = description;
@@ -1321,12 +1322,12 @@ function startLiveStream(img, led, reconnectButton, scope) {
     reconnectButton.hidden = !unavailable;
   };
   const connect = () => {
-    if (!scope.active) return;
+    if (!scope.active || suspended) return;
     indicate("warn", "Connecting to live video");
     img.src = cgi("videostream.cgi") + "&_=" + Date.now();
   };
   const onError = () => {
-    if (!scope.active || cancelRetry || exhausted) return;
+    if (!scope.active || suspended || cancelRetry || exhausted) return;
     unavailable = true;
     if (retries >= 5) {
       exhausted = true;
@@ -1342,30 +1343,65 @@ function startLiveStream(img, led, reconnectButton, scope) {
     img.removeAttribute("src");
   };
   const onLoad = () => {
-    if (!scope.active || exhausted) return;
+    if (!scope.active || suspended || exhausted) return;
     if (cancelRetry) cancelRetry();
     cancelRetry = null;
     retries = 0;
     unavailable = false;
     indicate("ok", "Live video");
   };
-  img.addEventListener("error", onError);
-  img.addEventListener("load", onLoad);
-  scope.onCleanup(() => {
-    img.removeEventListener("error", onError);
-    img.removeEventListener("load", onLoad);
-    if (cancelRetry) cancelRetry();
-    img.removeAttribute("src");
-  });
-  connect();
-  return () => {
+  const reconnect = () => {
     if (!scope.active) return;
     if (cancelRetry) cancelRetry();
     cancelRetry = null;
     retries = 0;
     exhausted = false;
+    unavailable = true;
+    lastTick = Date.now();
+    img.removeAttribute("src");
     connect();
   };
+  const suspend = () => {
+    suspended = true;
+    unavailable = true;
+    if (cancelRetry) cancelRetry();
+    cancelRetry = null;
+    indicate("warn", "Live video paused. Reconnecting when the page is visible.");
+    img.removeAttribute("src");
+  };
+  const onVisibility = () => {
+    if (document.hidden) suspend();
+    else if (suspended) { suspended = false; reconnect(); }
+  };
+  const onResume = () => {
+    if (document.hidden) suspend();
+    else { suspended = false; reconnect(); }
+  };
+  // Sleep can stop network I/O without an image error or visibility event.
+  // Detect a delayed browser timer, not missing MJPEG frame/load events.
+  const watchResume = () => {
+    const now = Date.now(), gap = now - lastTick;
+    lastTick = now;
+    if (document.hidden) { if (!suspended) suspend(); }
+    else if (suspended || gap > 20000) onResume();
+    scope.timeout(watchResume, 5000);
+  };
+  img.addEventListener("error", onError);
+  img.addEventListener("load", onLoad);
+  document.addEventListener("visibilitychange", onVisibility);
+  document.addEventListener("resume", onResume);
+  scope.onCleanup(() => {
+    img.removeEventListener("error", onError);
+    img.removeEventListener("load", onLoad);
+    document.removeEventListener("visibilitychange", onVisibility);
+    document.removeEventListener("resume", onResume);
+    if (cancelRetry) cancelRetry();
+    img.removeAttribute("src");
+  });
+  if (document.hidden) suspend();
+  else connect();
+  scope.timeout(watchResume, 5000);
+  return reconnect;
 }
 
 function renderLiveVideo(host, scope) {

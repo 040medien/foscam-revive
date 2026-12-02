@@ -17,12 +17,12 @@ The preparation script accepts only the pinned factory Web UI, proves a
 byte-identical factory round-trip, overlays `build_modern/index.htm` in a temporary
 directory and verifies that this is the sole changed entry. Outputs (gitignored):
 
-- `customui/modern-2.4.10.13-2026.11.12.bin`: modern interface, no system firmware or shell.
+- `customui/modern-2.4.10.13-2026.12.0.bin`: modern interface, no system firmware or shell.
 - `customui/factory-2.4.10.13.bin`: original Web UI to keep locally for recovery.
 
 The modern image is larger than stock. Container checks do not prove available
 Web UI flash capacity. The OEM container/CGI version remains 2.4.10.13.
-The header and Status page show `2.4.10.13 (2026.11.12)`. The value in
+The header and Status page show `2.4.10.13 (2026.12.0)`. The value in
 `customui/BUILD_VERSION` uses `YYYY.M.PATCH`: year, month, then release number
 starting at 0 for that month. Increment it for each new release; it is not the
 camera's clock or an automatically changing timestamp. The build script injects
@@ -58,7 +58,9 @@ No command is automatically retried: a timeout cannot prove whether a command
 was applied, so check camera status before manually repeating it. Header polling
 does not overlap. Video errors schedule at most one retry at once, with delays
 of 1.5, 3, 6, 12 and 15 seconds; after five failed retries use **Reconnect video**.
-This does not detect a stalled MJPEG connection that never reports an error.
+Sleep/resume recovery also handles interrupted streams without an image error
+(see below). A stalled MJPEG connection during normal active use still cannot
+be detected from frame progress through the image element.
 
 CGI replies are parsed as data assignments, never evaluated as JavaScript. Both
 quote styles, escaped quotes/backslashes, control-character escapes, hex/Unicode
@@ -205,10 +207,33 @@ SMTP delivery or FTP uploads with a working server.
 Hints immediately below action buttons now have a positive top margin, including
 the mail/FTP clearing hint.
 
+### Live video after sleep (2026.12.0)
+
+When the page becomes hidden, the stream source is released and pending retries
+are cancelled. The LED becomes amber and **Reconnect video** is available.
+Returning to the page opens a fresh stream. The browser's `resume` lifecycle
+event also reconnects; a local timer checks every five seconds for a gap longer
+than twenty seconds to cover sleep without visibility or image-error events.
+Normal checks make no camera requests. A long browser/main-thread pause can
+also trigger this recovery.
+
+During recovery the LED stays amber and the reconnect button stays visible until
+the image reports a successful load. If the connection fails, the existing
+bounded retry sequence applies. This behavior is shared by Live & PTZ and the
+Image preview. Navigating away, signing out or starting an update removes the
+listeners and timers with the view's resource scope. Recovery only reconnects
+video; it does not reload the document, discard form edits or resend commands.
+
+Offline tests simulate visibility changes, lifecycle resume, missing image error
+events and a wall-clock jump during sleep. After uploading, verify actual device
+sleep/wake in the browser: confirm recovery or the reconnect button, then check
+navigation and image preview. The LED reflects image connection events, not
+continuous verification of every MJPEG frame.
+
 ### Manual installation after artifact review
 
 Use Ethernet and stable power, and stop other streams/PTZ activity. In the stock
-interface's upgrade page, select the newly built `modern-2.4.10.13-2026.11.12.bin` under **Upgrade Embedded
+interface's upgrade page, select the newly built `modern-2.4.10.13-2026.12.0.bin` under **Upgrade Embedded
 Web UI** (wording may vary), never the system/device firmware field. Wait for the
 write and reboot to finish, then reload and log in. Test video, PTZ, status and
 mobile layout before editing settings. The stock CGI security limitations remain.

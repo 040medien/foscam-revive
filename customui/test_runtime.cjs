@@ -279,14 +279,14 @@ test('live stream has one retry timer, bounded retries, manual reconnect and nav
   img.emit('error');
   assert.equal(reconnect.hidden, false);
   img.emit('error');
-  assert.equal(f.clock.tasks.size, 1, 'repeated image errors must not stack timers');
+  assert.equal(f.clock.tasks.size, 2, 'one retry plus the resume watchdog; errors must not stack timers');
   assert.equal(img.attrs.src, undefined, 'src must be removed rather than set to an empty URL');
   for (const delay of [1500, 3000, 6000, 12000, 15000]) {
     f.clock.advance(delay);
     img.emit('error');
   }
   assert.equal(img.assignments.length, 6, 'initial connection plus five retries');
-  assert.equal(f.clock.tasks.size, 0);
+  assert.equal(f.clock.tasks.size, 1, 'only the resume watchdog remains');
   assert.equal(led.className, 'led err');
   reconnect.emit('click');
   assert.equal(img.assignments.length, 7);
@@ -308,16 +308,98 @@ test('successful image load cancels an already scheduled retry', async () => {
   const led = f.ctx.document.getElementById('ledStream');
   const reconnect = f.ctx.document.getElementById('reconnectStream');
   img.emit('error');
-  assert.equal(f.clock.tasks.size, 1);
+  assert.equal(f.clock.tasks.size, 2);
   img.emit('load');
   assert.equal(led.className, 'led ok');
   assert.equal(led.title, 'Live video');
   assert.equal(led.attrs['aria-label'], 'Live video');
   assert.equal(reconnect.hidden, true);
   assert.equal(img.parentNode.children.some(n => n.tag === 'p' && n.attrs.role === 'status'), false, 'no visible live-status paragraph');
-  assert.equal(f.clock.tasks.size, 0);
+  assert.equal(f.clock.tasks.size, 1, 'successful load cancels the retry, keeping the resume watchdog');
   f.clock.advance(60000);
   assert.equal(img.assignments.length, 1);
+});
+
+test('hidden live video stops retrying and resumes with a visible reconnect button until loaded', async () => {
+  const f = fixture();
+  f.run('navigateTo("live")');
+  await tick();
+  const img = f.ctx.document.getElementById('stream');
+  const led = f.ctx.document.getElementById('ledStream');
+  const reconnect = f.ctx.document.getElementById('reconnectStream');
+  img.emit('load');
+  assert.equal(led.className, 'led ok');
+  f.ctx.document.hidden = true;
+  f.documentEvents.emit('visibilitychange');
+  assert.equal(led.className, 'led warn');
+  assert.equal(reconnect.hidden, false);
+  assert.equal(img.attrs.src, undefined);
+  img.emit('load');
+  img.emit('error');
+  f.clock.advance(60000);
+  assert.equal(img.assignments.length, 1, 'hidden pages must not reconnect');
+  assert.equal(led.className, 'led warn', 'late image events must not claim a paused stream is live');
+  f.ctx.document.hidden = false;
+  f.documentEvents.emit('visibilitychange');
+  assert.equal(img.assignments.length, 2);
+  assert.equal(led.className, 'led warn');
+  assert.equal(reconnect.hidden, false);
+  f.documentEvents.emit('visibilitychange');
+  assert.equal(img.assignments.length, 2, 'duplicate visible events do not reconnect');
+  img.emit('load');
+  assert.equal(led.className, 'led ok');
+  assert.equal(reconnect.hidden, true);
+  f.run('navigateTo("system")');
+  assert.equal(f.documentEvents.listenerCount('visibilitychange'), 0);
+  assert.equal(f.documentEvents.listenerCount('resume'), 0);
+  assert.equal(f.clock.tasks.size, 0);
+});
+
+test('sleep without image errors or visibility changes replaces the stream after a timer gap', async () => {
+  const f = fixture();
+  f.run('navigateTo("live")');
+  await tick();
+  const img = f.ctx.document.getElementById('stream');
+  const led = f.ctx.document.getElementById('ledStream');
+  const reconnect = f.ctx.document.getElementById('reconnectStream');
+  img.emit('load');
+  // Run a due browser callback after a wall-clock jump, as when a machine wakes.
+  const [id, task] = [...f.clock.tasks][0];
+  f.clock.tasks.delete(id);
+  f.clock.now = 120000;
+  task.fn();
+  assert.equal(img.assignments.length, 2);
+  assert.notEqual(img.assignments[0], img.assignments[1]);
+  assert.equal(led.className, 'led warn');
+  assert.equal(reconnect.hidden, false, 'manual recovery remains available even without a new load/error');
+  f.clock.advance(10000);
+  assert.equal(img.assignments.length, 2, 'regular watchdog ticks must not restart healthy or pending streams');
+  reconnect.emit('click');
+  assert.equal(img.assignments.length, 3);
+  img.emit('load');
+  assert.equal(led.className, 'led ok');
+  f.run('stopResources()');
+  f.documentEvents.emit('resume');
+  f.documentEvents.emit('visibilitychange');
+  f.clock.advance(60000);
+  assert.equal(img.assignments.length, 3);
+  assert.equal(f.clock.tasks.size, 0);
+});
+
+test('browser lifecycle resume refreshes the Image preview and cancels an old stream retry', async () => {
+  const f = fixture();
+  f.ctx.fetch = async () => reply('var brightness=128;var contrast=3;var resolution=32;var mode=0;var flip=0;');
+  f.run('navigateTo("image")');
+  await tick();
+  const img = f.ctx.document.getElementById('stream');
+  img.emit('error');
+  f.documentEvents.emit('resume');
+  assert.equal(img.assignments.length, 2);
+  f.clock.advance(1500);
+  assert.equal(img.assignments.length, 2, 'pre-sleep retry must be cancelled');
+  assert.equal(f.ctx.document.getElementById('reconnectStream').hidden, false);
+  f.run('stopResources()');
+  assert.equal(f.clock.tasks.size, 0);
 });
 
 test('leaving Live during the diagonal delay prevents the second PTZ step', async () => {

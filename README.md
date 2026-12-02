@@ -41,7 +41,7 @@ Implemented:
 - **Backup and maintenance** for configuration backup/restore, Web UI updates and rebooting
 - **Responsive layout** for desktops, phones and tablets
 - **Stock-firmware compatibility** with the debug shell console omitted
-- **Calendar build version** shown after the OEM Web UI version, such as `2.4.10.13 (2026.11.12)`
+- **Calendar build version** shown after the OEM Web UI version, such as `2.4.10.13 (2026.12.0)`
 
 ![Desktop view of the modern web interface](docs/images/desktop-ui.png)
 
