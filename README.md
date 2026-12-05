@@ -30,7 +30,7 @@ recovery while the CGI server remains accessible. See the
 Implemented:
 
 - **Live video** directly from the camera, with connection status and recovery controls
-- **Pan and tilt controls** with a directional pad, 16 saved positions (presets), and horizontal/vertical patrol
+- **Pan and tilt controls** with tap/hold arrow buttons, 16 saved positions (presets), and horizontal/vertical patrol
 - **Picture settings** for brightness, contrast, mode, flip and resolution, with a live preview
 - **Network settings** showing the current IP, gateway and DNS, with manual fields for a fixed IP address
 - **Wi-Fi setup** for the network name, security type and password
@@ -41,7 +41,7 @@ Implemented:
 - **Backup and maintenance** for configuration backup/restore, Web UI updates and rebooting
 - **Responsive layout** for desktops, phones and tablets
 - **Stock-firmware compatibility** with the debug shell console omitted
-- **Calendar build version** shown after the OEM Web UI version, such as `2.4.10.13 (2026.12.0)`
+- **Calendar build version** shown after the OEM Web UI version, such as `2.4.10.13 (2026.12.1)`
 
 ![Desktop view of the modern web interface](docs/images/desktop-ui.png)
 

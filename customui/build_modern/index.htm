@@ -60,7 +60,8 @@
   .card .card-heading h3{margin:0}
   .stream img{max-width:100%;height:auto;background:#000;border-radius:6px;border:1px solid var(--line)}
   .ptz-pad{display:grid;grid-template-columns:repeat(3,72px);grid-gap:.4rem}
-  .ptz-pad button{aspect-ratio:1;font-size:1.4rem;padding:0}
+  .ptz-pad button{aspect-ratio:1;font-size:1.4rem;padding:0;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+  .ptz-pad button[aria-pressed="true"]{background:#0c2540;border-color:var(--accent);color:var(--accent)}
   .ptz-pad .center{background:#0c2540;border-color:#0c2540;color:var(--accent)}
   .toast{position:fixed;bottom:1rem;right:1rem;background:#0c4a7a;border:1px solid #1a6fa6;padding:.55rem .9rem;border-radius:8px;box-shadow:var(--shadow);max-width:380px}
   .toast.err{background:#5a1f1f;border-color:#7d2727}
@@ -1435,8 +1436,10 @@ const customRenderers = {
       ["↙","DL"],["↓","D"],["↘","DR"],
     ];
 
-    async function ptzStep(code) {
+    let held = null, ptzBusy = false;
+    async function ptzStep(code, movementScope = scope) {
       scope.check();
+      movementScope.check();
       if (code === "C") {
         // PTZ_CENTER = 25 in this firmware (verified from baseline camera.htm).
         // The old "common cheatsheet" claim of 36 = center is wrong here.
@@ -1450,18 +1453,84 @@ const customRenderers = {
       const STEP_MS = 700;
       for (let i = 0; i < code.length; i++) {
         scope.check();
+        movementScope.check();
         const cmd = DIR_CMD[code[i]];
         if (cmd === undefined) continue;
         await fireGet("decoder_control.cgi", "command=" + cmd + "&onestep=1");
-        if (i < code.length - 1) await scope.wait(STEP_MS);
+        if (i < code.length - 1) await movementScope.wait(STEP_MS);
       }
     }
 
+    const stopHeld = event => {
+      if (!held || (event && event.pointerId !== undefined && event.pointerId !== held.pointerId)) return;
+      const previous = held;
+      held = null;
+      previous.unregister();
+      previous.scope.dispose();
+      previous.button.setAttribute("aria-pressed", "false");
+      try { previous.button.releasePointerCapture(previous.pointerId); } catch (_) {}
+    };
+    const runStep = async (code, movementScope) => {
+      ptzBusy = true;
+      try { await ptzStep(code, movementScope); }
+      finally { ptzBusy = false; }
+    };
+    const startHeld = async (event, button, code) => {
+      if (!scope.active || document.hidden || held || ptzBusy || event.button !== 0 || event.isPrimary === false) return;
+      event.preventDefault();
+      button.focus();
+      const pressScope = new ResourceScope();
+      held = {scope:pressScope, button, pointerId:event.pointerId, unregister:scope.onCleanup(() => stopHeld())};
+      button.setAttribute("aria-pressed", "true");
+      try { button.setPointerCapture(event.pointerId); } catch (_) {}
+      try {
+        while (scope.active && pressScope.active) {
+          const started = Date.now();
+          await runStep(code, pressScope);
+          if (Date.now() - started > 2500) break;
+          const waitingSince = Date.now();
+          await pressScope.wait(700);
+          // A suspended tab must not resume a stale held gesture after waking.
+          if (Date.now() - waitingSince > 2500) break;
+        }
+      } catch (err) {
+        if (scope.active && pressScope.active) toast(err.message, "err");
+      } finally {
+        if (held && held.scope === pressScope) stopHeld();
+      }
+    };
     for (const [label, code] of PTZ_GRID) {
       const b = el("button", { class: label === "⊙" ? "center" : "" }, label);
-      b.onclick = () => ptzStep(code).catch(err => { if (scope.active) toast(err.message, "err"); });
+      if (code !== "C") {
+        b.setAttribute("aria-pressed", "false");
+        b.addEventListener("pointerdown", event => startHeld(event, b, code));
+        b.addEventListener("pointerup", stopHeld);
+        b.addEventListener("pointercancel", stopHeld);
+        b.addEventListener("lostpointercapture", stopHeld);
+        b.addEventListener("contextmenu", event => event.preventDefault());
+      }
+      b.onclick = event => {
+        // Pointer gestures run on pointerdown; only keyboard/assistive clicks
+        // run here, avoiding an extra step on release. Center remains a click.
+        if (!scope.active || document.hidden || ptzBusy || held || (code !== "C" && event.detail > 0)) return;
+        return runStep(code, scope).catch(err => { if (scope.active) toast(err.message, "err"); });
+      };
       pad.appendChild(b);
     }
+    const stopWhenHidden = () => { if (document.hidden) stopHeld(); };
+    document.addEventListener("pointerup", stopHeld);
+    document.addEventListener("pointercancel", stopHeld);
+    document.addEventListener("visibilitychange", stopWhenHidden);
+    document.addEventListener("freeze", stopHeld);
+    window.addEventListener("blur", stopHeld);
+    scope.onCleanup(() => {
+      stopHeld();
+      document.removeEventListener("pointerup", stopHeld);
+      document.removeEventListener("pointercancel", stopHeld);
+      document.removeEventListener("visibilitychange", stopWhenHidden);
+      document.removeEventListener("freeze", stopHeld);
+      window.removeEventListener("blur", stopHeld);
+    });
     padCard.appendChild(pad);
     // Patrol commands are mirrored on this firmware: 28=H-patrol, 29=stop-H,
     // 26=V-patrol, 27=stop-V. Grouped into a Horizontal row and a Vertical row.

@@ -102,6 +102,7 @@ function fixture() {
     (['main', 'nav'].includes(id) ? app : header).appendChild(node);
   }
   const documentEvents = element('document');
+  const windowEvents = element('window');
   const replacements = [];
   const reloads = [];
   class TestDate extends Date { static now() { return clock.now; } }
@@ -115,7 +116,10 @@ function fixture() {
     localStorage: {removeItem() {}},
     location: {search: '', pathname: '/', hash: '', replace: url => replacements.push(url), reload: () => reloads.push(true)},
     history: {replaceState() {}},
-    window: {},
+    window: {
+      addEventListener: (...args) => windowEvents.addEventListener(...args),
+      removeEventListener: (...args) => windowEvents.removeEventListener(...args),
+    },
     document: {
       body, createElement: element, createTextNode: text => ({nodeType: 3, textContent: text}),
       getElementById: id => descendants(body).find(n => n.id === id) || null,
@@ -130,7 +134,7 @@ function fixture() {
     },
   });
   vm.runInContext(definitions, ctx);
-  return {ctx, clock, nodes, fixed, element, header, app, replacements, reloads, documentEvents, run: code => vm.runInContext(code, ctx)};
+  return {ctx, clock, nodes, fixed, element, header, app, replacements, reloads, documentEvents, windowEvents, run: code => vm.runInContext(code, ctx)};
 }
 
 function pendingFetch(requests) {
@@ -418,6 +422,146 @@ test('leaving Live during the diagonal delay prevents the second PTZ step', asyn
   await movement;
   f.clock.advance(5000);
   assert.equal(requests.length, 1);
+});
+
+async function ptzEditor() {
+  const f = fixture(), commands = [];
+  f.ctx.fetch = async url => {
+    if (url.startsWith('get_misc.cgi')) return reply('var ptz_disable_preset=0;');
+    assert.ok(url.startsWith('decoder_control.cgi'));
+    commands.push(new URLSearchParams(url.split('?')[1]));
+    return reply('ok.');
+  };
+  f.run('navigateTo("live")');
+  await tick(); await tick();
+  const button = label => f.nodes.find(n => n.tag === 'button' && n.children.some(c => c.textContent === label));
+  return {f, commands, button};
+}
+const pointer = (pointerId = 1, extra = {}) => ({pointerId, button:0, isPrimary:true, preventDefault() {}, ...extra});
+
+test('holding a PTZ arrow repeats bounded steps and release adds no click or queued movement', async () => {
+  const {f, commands, button} = await ptzEditor();
+  const up = button('↑');
+  const holding = up.emit('pointerdown', pointer());
+  await tick(); await tick();
+  assert.equal(commands.length, 1);
+  assert.equal(up.attrs['aria-pressed'], 'true');
+  for (let i = 0; i < 2; i++) { f.clock.advance(700); await tick(); await tick(); }
+  assert.equal(commands.length, 3);
+  assert.ok(commands.every(q => q.get('command') === '0' && q.get('onestep') === '1'));
+  up.emit('pointerup', pointer());
+  await holding;
+  up.emit('click', {detail:1});
+  assert.equal(up.attrs['aria-pressed'], 'false');
+  f.clock.advance(3000);
+  await tick(); await tick();
+  assert.equal(commands.length, 3);
+  f.run('stopResources()');
+  assert.equal(f.clock.tasks.size, 0);
+});
+
+test('a short touch sends one step and keyboard activation and center still work', async () => {
+  const {f, commands, button} = await ptzEditor();
+  const right = button('→');
+  const holding = right.emit('pointerdown', pointer());
+  right.emit('pointerup', pointer());
+  await holding;
+  right.emit('click', {detail:1});
+  assert.equal(commands.length, 1);
+  await right.emit('click', {detail:0});
+  await button('⊙').emit('click', {detail:1});
+  assert.deepEqual(commands.map(q => q.get('command')), ['4','4','25']);
+  assert.equal(commands[2].has('onestep'), false);
+  f.run('stopResources()');
+});
+
+test('interrupted touch, lost capture, blur, hidden page, freeze and navigation cancel held PTZ', async () => {
+  for (const reason of ['pointercancel','lostpointercapture','blur','hidden','freeze','navigation']) {
+    const {f, commands, button} = await ptzEditor();
+    const up = button('↑');
+    const holding = up.emit('pointerdown', pointer());
+    await tick(); await tick();
+    if (reason === 'blur') f.windowEvents.emit('blur');
+    else if (reason === 'hidden') {
+      f.ctx.document.hidden = true;
+      f.documentEvents.emit('visibilitychange');
+    } else if (reason === 'freeze') f.documentEvents.emit('freeze');
+    else if (reason === 'navigation') f.run('navigateTo("system")');
+    else up.emit(reason, pointer());
+    await holding;
+    f.clock.advance(3000);
+    await tick(); await tick();
+    assert.equal(commands.length, 1, reason);
+    assert.equal(up.attrs['aria-pressed'], 'false', reason);
+    f.run('stopResources()');
+    assert.equal(f.clock.tasks.size, 0, reason);
+    for (const event of ['pointerup','pointercancel','visibilitychange','freeze'])
+      assert.equal(f.documentEvents.listenerCount(event), 0, event);
+    assert.equal(f.windowEvents.listenerCount('blur'), 0);
+  }
+});
+
+test('PTZ ignores other pointers and non-primary buttons while a gesture is held', async () => {
+  const {f, commands, button} = await ptzEditor();
+  await button('↓').emit('pointerdown', pointer(2, {button:2}));
+  await button('↓').emit('pointerdown', pointer(2, {isPrimary:false}));
+  assert.equal(commands.length, 0);
+  const holding = button('↑').emit('pointerdown', pointer());
+  await tick(); await tick();
+  await button('↓').emit('pointerdown', pointer(2));
+  f.documentEvents.emit('pointerup', pointer(2));
+  f.clock.advance(700);
+  await tick(); await tick();
+  assert.equal(commands.length, 2);
+  assert.ok(commands.every(q => q.get('command') === '0'));
+  f.documentEvents.emit('pointerup', pointer());
+  await holding;
+  f.run('stopResources()');
+});
+
+test('diagonal hold serializes axes and release cancels the unsent axis', async () => {
+  const {f, commands, button} = await ptzEditor();
+  const holding = button('↗').emit('pointerdown', pointer());
+  await tick(); await tick();
+  f.clock.advance(700); await tick(); await tick();
+  assert.deepEqual(commands.map(q => q.get('command')), ['0','4']);
+  f.clock.advance(700); await tick(); await tick();
+  assert.deepEqual(commands.map(q => q.get('command')), ['0','4','0']);
+  button('↗').emit('pointerup', pointer());
+  await holding;
+  f.clock.advance(3000); await tick(); await tick();
+  assert.equal(commands.length, 3);
+  f.run('stopResources()');
+});
+
+test('held PTZ never overlaps slow requests or resumes after a missed sleep event', async () => {
+  const {f, button} = await ptzEditor();
+  const requests = [];
+  f.ctx.fetch = pendingFetch(requests);
+  const holding = button('↑').emit('pointerdown', pointer());
+  await tick(); await tick();
+  f.clock.advance(5000); await tick(); await tick();
+  assert.equal(requests.length, 1);
+  requests[0].resolve(reply('ok.'));
+  await holding;
+  assert.equal(button('↑').attrs['aria-pressed'], 'false');
+  f.clock.advance(3000); await tick(); await tick();
+  assert.equal(requests.length, 1);
+  f.run('stopResources()');
+});
+
+test('release during a pending PTZ command prevents any follow-up even after it succeeds', async () => {
+  const {f, button} = await ptzEditor();
+  const requests = [];
+  f.ctx.fetch = pendingFetch(requests);
+  const holding = button('↗').emit('pointerdown', pointer());
+  await tick(); await tick();
+  button('↗').emit('pointerup', pointer());
+  requests[0].resolve(reply('ok.'));
+  await holding;
+  f.clock.advance(3000); await tick(); await tick();
+  assert.equal(requests.length, 1);
+  f.run('stopResources()');
 });
 
 test('Image preview reuses a single stream and closes it when changing pages', async () => {

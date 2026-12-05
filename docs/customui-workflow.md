@@ -17,12 +17,12 @@ The preparation script accepts only the pinned factory Web UI, proves a
 byte-identical factory round-trip, overlays `build_modern/index.htm` in a temporary
 directory and verifies that this is the sole changed entry. Outputs (gitignored):
 
-- `customui/modern-2.4.10.13-2026.12.0.bin`: modern interface, no system firmware or shell.
+- `customui/modern-2.4.10.13-2026.12.1.bin`: modern interface, no system firmware or shell.
 - `customui/factory-2.4.10.13.bin`: original Web UI to keep locally for recovery.
 
 The modern image is larger than stock. Container checks do not prove available
 Web UI flash capacity. The OEM container/CGI version remains 2.4.10.13.
-The header and Status page show `2.4.10.13 (2026.12.0)`. The value in
+The header and Status page show `2.4.10.13 (2026.12.1)`. The value in
 `customui/BUILD_VERSION` uses `YYYY.M.PATCH`: year, month, then release number
 starting at 0 for that month. Increment it for each new release; it is not the
 camera's clock or an automatically changing timestamp. The build script injects
@@ -230,10 +230,36 @@ sleep/wake in the browser: confirm recovery or the reconnect button, then check
 navigation and image preview. The LED reflects image connection events, not
 continuous verification of every MJPEG frame.
 
+### Hold-to-move PTZ (2026.12.1)
+
+Tap a direction arrow for one bounded step, or hold it with a mouse, pen or touch
+to repeat steps. Release to stop sending further steps. An already accepted step
+can still finish on the camera. The center button remains a single centering
+action; keyboard/assistive clicks retain single-step activation.
+
+Held movement uses the existing `onestep=1` commands, with a 700 ms pause after
+each completed request/cycle. Requests never overlap or accumulate. Diagonals
+alternate the two axes with the existing 700 ms separation; releasing cancels
+any unsent axis as well as future cycles. A short diagonal touch may therefore
+move only its first axis. Continuous motor commands are not used.
+
+Pointer capture keeps release events attached to the pressed button. Pointer
+cancellation, lost capture, window blur, a hidden/frozen document, navigation,
+signing out or an upload cancel the held gesture. Another pointer cannot take
+over or release it. A command error ends the gesture without retrying it; a
+long request or timer pause also ends repetition rather than resuming a stale
+press after sleep. Touch scrolling and long-press menus are suppressed only on
+the pad buttons.
+
+Offline tests cover held repetition, short taps, diagonals, release while a
+request is pending, cancellation, multiple pointers, slow requests and cleanup.
+After uploading, verify tap/hold/release on the touchscreen and mouse, including
+release outside the button and changing tabs while holding.
+
 ### Manual installation after artifact review
 
 Use Ethernet and stable power, and stop other streams/PTZ activity. In the stock
-interface's upgrade page, select the newly built `modern-2.4.10.13-2026.12.0.bin` under **Upgrade Embedded
+interface's upgrade page, select the newly built `modern-2.4.10.13-2026.12.1.bin` under **Upgrade Embedded
 Web UI** (wording may vary), never the system/device firmware field. Wait for the
 write and reboot to finish, then reload and log in. Test video, PTZ, status and
 mobile layout before editing settings. The stock CGI security limitations remain.
